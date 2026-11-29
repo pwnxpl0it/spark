@@ -4,6 +4,7 @@
 ![Latest Release](https://img.shields.io/github/v/release/pwnxpl0it/spark?label=Release)
 ![Build Status](https://img.shields.io/github/actions/workflow/status/pwnxpl0it/spark/rust.yml?branch=main)
 ![License](https://img.shields.io/github/license/pwnxpl0it/spark)
+[![Docs](https://img.shields.io/badge/docs-pwnxpl0it.github.io%2Fspark-1f6feb.svg)](https://pwnxpl0it.github.io/spark/)
 
 A TOML-based project initializer and template engine. Describe a project once as
 a TOML template — the files, the layout, and the values that fill them — then
