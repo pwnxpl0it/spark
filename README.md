@@ -6,6 +6,10 @@
 ![License](https://img.shields.io/github/license/pwnxpl0it/spark)
 [![Docs](https://img.shields.io/badge/docs-pwnxpl0it.github.io%2Fspark-1f6feb.svg)](https://pwnxpl0it.github.io/spark/)
 
+<p align="center">
+  <img src="assets/hero.png" alt="Spark — describe a project once, generate it forever" width="820">
+</p>
+
 A TOML-based project initializer and template engine. Describe a project once as
 a TOML template — the files, the layout, and the values that fill them — then
 generate it with one command:
@@ -53,6 +57,26 @@ spark undo                                  # reverse the last run
 ```
 
 The [Quick start][docs-quickstart] walks through this in full.
+
+## See it in action
+
+Generate a whole project from one template:
+
+<p align="center">
+  <img src="assets/generate.png" alt="spark generating a project and the resulting file tree" width="760">
+</p>
+
+Preview everything first with `--dry-run` — nothing is written:
+
+<p align="center">
+  <img src="assets/dry-run.png" alt="spark --dry-run previewing files without writing" width="760">
+</p>
+
+Changed your mind? `spark undo` reverses the last run:
+
+<p align="center">
+  <img src="assets/undo.png" alt="spark undo reversing the last generation" width="620">
+</p>
 
 ## What it does
 
