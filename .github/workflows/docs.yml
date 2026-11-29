@@ -8,21 +8,20 @@ on:
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
+# Pushing the built book to the gh-pages branch needs write access to contents.
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
-# Allow one concurrent deployment; skip queued runs in favor of the latest.
+# Allow one deploy at a time; skip queued runs in favor of the latest.
 concurrency:
-  group: pages
+  group: docs-deploy
   cancel-in-progress: true
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
     env:
-      MDBOOK_VERSION: "0.4.40"
+      MDBOOK_VERSION: "0.5.4"
     steps:
       - uses: actions/checkout@v4
       - name: Install mdBook
@@ -31,17 +30,9 @@ jobs:
           echo "$PWD" >> "$GITHUB_PATH"
       - name: Build
         run: mdbook build docs
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Deploy to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: docs/book
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./docs/book
+          publish_branch: gh-pages
