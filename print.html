@@ -1,0 +1,1402 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Spark</title>
+        <meta name="robots" content="noindex">
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="A TOML-based project initializer and template engine">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-521a00ce.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-91c3c7e1.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Spark</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/pwnxpl0it/spark" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="introduction"><a class="header" href="#introduction">Introduction</a></h1>
+<p>Spark is a project initializer and template engine. You describe a project once
+as a TOML template — the files, the directory layout, and the values that fill
+them — and generate a ready-to-build project with a single command:</p>
+<pre><code class="language-sh">spark browser-extension
+</code></pre>
+<p>Templates are plain TOML, so they are easy to read, share, and keep in version
+control. Spark runs as a standalone CLI and ships as a Rust library, so the same
+templates work from the terminal, an editor, or your own tools.</p>
+<h2 id="what-it-does"><a class="header" href="#what-it-does">What it does</a></h2>
+<ul>
+<li><strong>TOML templates.</strong> Files, directories, and options live in one declarative
+file.</li>
+<li><strong>Placeholders and functions.</strong> <code>{{$NAME}}</code> tokens, interactive <code>:read</code>
+prompts, and <code>jq</code>-style JSON lookups.</li>
+<li><strong>Values from anywhere.</strong> <code>--from key=value</code>, a JSON file, environment
+variables, <code>.env</code> files, and config keywords — no prompts required.</li>
+<li><strong>Write modes.</strong> Overwrite a file, or append, prepend, insert, maintain an
+idempotent block, or apply a unified-diff patch to a file that already exists.</li>
+<li><strong>Output targets.</strong> Write to files, <code>stdout</code>, <code>stderr</code>, or the clipboard.</li>
+<li><strong>Undo.</strong> <code>spark undo</code> reverses the last generation.</li>
+<li><strong>Hooks.</strong> Opt-in shell commands that run before and after generation.</li>
+<li><strong>Start from GitHub.</strong> Build a template from a remote repository.</li>
+<li><strong>Git integration.</strong> Initialize a repository as part of project creation.</li>
+<li><strong>Liquid.</strong> Conditionals, loops, and filters for advanced templates.</li>
+<li><strong>Library + CLI.</strong> Use Spark from the shell or embed the crate.</li>
+<li><strong>Editor integration.</strong> A Neovim plugin, <a href="https://github.com/pwnxpl0it/spark.nvim">spark.nvim</a>.</li>
+</ul>
+<p>Start with <a href="#installation">Installation</a>, then the
+<a href="#quick-start">Quick start</a>.</p>
+<blockquote>
+<p>This project was previously named <code>idkmng</code>. Some older issues and references
+may still use that name.</p>
+</blockquote>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="installation"><a class="header" href="#installation">Installation</a></h1>
+<h2 id="with-cargo"><a class="header" href="#with-cargo">With Cargo</a></h2>
+<p>Requires a Rust toolchain. Install from the repository:</p>
+<pre><code class="language-sh">cargo install --git https://github.com/pwnxpl0it/spark
+</code></pre>
+<p>On Linux, the clipboard feature pulls in a Wayland dependency; install
+<code>libwayland-dev</code> first, or build without the clipboard (see below).</p>
+<h2 id="precompiled-binaries"><a class="header" href="#precompiled-binaries">Precompiled binaries</a></h2>
+<p>Every release ships binaries for Linux (<code>x86_64</code>, <code>aarch64</code>), macOS (Intel and
+Apple Silicon), and Windows (<code>x86_64</code>) on the <a href="https://github.com/pwnxpl0it/spark/releases">Releases</a> page, each
+with a <code>.sha256</code> checksum. Archives are named
+<code>spark-&lt;VERSION&gt;-&lt;TARGET&gt;.tar.gz</code> (or <code>.zip</code> on Windows):</p>
+<pre><code class="language-sh"># Linux / macOS
+tar -xzf spark-&lt;VERSION&gt;-&lt;TARGET&gt;.tar.gz
+sudo install -m 755 spark-&lt;VERSION&gt;-&lt;TARGET&gt;/spark /usr/local/bin/spark
+</code></pre>
+<p>On Windows, extract the <code>.zip</code> and put <code>spark.exe</code> somewhere on your <code>PATH</code>.</p>
+<p>Replace <code>&lt;VERSION&gt;</code> with the release tag (for example <code>v2.0.0</code>) and <code>&lt;TARGET&gt;</code>
+with your platform, such as <code>x86_64-unknown-linux-gnu</code> or
+<code>aarch64-apple-darwin</code>.</p>
+<h2 id="verify"><a class="header" href="#verify">Verify</a></h2>
+<pre><code class="language-sh">spark --version
+</code></pre>
+<h2 id="without-the-clipboard-feature"><a class="header" href="#without-the-clipboard-feature">Without the clipboard feature</a></h2>
+<p>Clipboard support (<code>clipboard://</code>) is a default Cargo feature backed by the
+system clipboard. Build without it to drop the X11/Wayland dependencies:</p>
+<pre><code class="language-sh">cargo install --git https://github.com/pwnxpl0it/spark --no-default-features
+</code></pre>
+<p><code>clipboard://</code> targets then return an error at write time instead of copying.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="quick-start"><a class="header" href="#quick-start">Quick start</a></h1>
+<p>This walks through writing a template, generating from it, and undoing the
+result.</p>
+<h2 id="1-where-templates-live"><a class="header" href="#1-where-templates-live">1. Where templates live</a></h2>
+<p>Spark reads templates from the directory next to its config file, by default
+<code>~/.config/spark/templates/</code>. On first run Spark scaffolds this directory and
+writes a starter template named <code>new</code>, so <code>spark new</code> generates from it.</p>
+<p>List what you have:</p>
+<pre><code class="language-sh">spark list
+</code></pre>
+<h2 id="2-write-a-template"><a class="header" href="#2-write-a-template">2. Write a template</a></h2>
+<p>Create <code>~/.config/spark/templates/service.toml</code>:</p>
+<pre><code class="language-toml">[info]
+name = "service"
+description = "A tiny service skeleton"
+
+[options]
+project_root = "{{$PROJECTNAME}}"
+
+[[files]]
+path = "{{$PROJECTNAME}}/main.rs"
+content = """
+// {{$PROJECTNAME}} — generated {{$YYYY}}-{{$MM}}-{{$DD}}
+fn main() {
+    println!("hello from {{$PROJECTNAME}}");
+}
+"""
+
+[[files]]
+path = "{{$PROJECTNAME}}/README.md"
+content = "# {{$PROJECTNAME}}\n\n{{$DESCRIPTION:read}}\n"
+</code></pre>
+<ul>
+<li><code>{{$PROJECTNAME}}</code> is prompted for once and reused everywhere, including the
+directory name.</li>
+<li><code>{{$YYYY}}</code>, <code>{{$MM}}</code>, <code>{{$DD}}</code> are built-in date values.</li>
+<li><code>{{$DESCRIPTION:read}}</code> prompts for a value the first time it is needed.</li>
+</ul>
+<h2 id="3-generate"><a class="header" href="#3-generate">3. Generate</a></h2>
+<pre><code class="language-sh">spark service
+</code></pre>
+<p>Spark asks for the project name and description, then writes the files under a
+new directory named after the project. To skip the prompts, supply the values:</p>
+<pre><code class="language-sh">spark service --from "PROJECTNAME=billing, DESCRIPTION=Billing service"
+</code></pre>
+<p>Preview without writing anything:</p>
+<pre><code class="language-sh">spark service --dry-run
+</code></pre>
+<p>Write somewhere other than the current directory:</p>
+<pre><code class="language-sh">spark service -o ~/code
+</code></pre>
+<h2 id="4-undo"><a class="header" href="#4-undo">4. Undo</a></h2>
+<p>Changed your mind? Reverse the most recent generation:</p>
+<pre><code class="language-sh">spark undo
+</code></pre>
+<p>Files Spark created are deleted; files it overwrote are restored.</p>
+<h2 id="where-to-go-next"><a class="header" href="#where-to-go-next">Where to go next</a></h2>
+<ul>
+<li><a href="#template-format">Template format</a> — the full <code>[info]</code>, <code>[options]</code>,
+<code>[[files]]</code> structure.</li>
+<li><a href="#placeholders-and-functions">Placeholders and functions</a> — built-in tokens and
+<code>:read</code>.</li>
+<li><a href="#supplying-values">Supplying values</a> — <code>--from</code>, environment, and config
+keywords.</li>
+<li><a href="#command-reference">Command reference</a> — every flag and subcommand.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="template-format"><a class="header" href="#template-format">Template format</a></h1>
+<p>A template is a TOML file with three sections: an optional <code>[info]</code> block,
+an optional <code>[options]</code> block, and one or more <code>[[files]]</code> entries.</p>
+<pre><code class="language-toml">[info]
+name = "Template Name"
+description = "What this template builds"
+author = "Your Name"
+
+[options]
+git = false
+project_root = "{{$PROJECTNAME}}"
+use_liquid = false
+
+[[files]]
+path = "file1.txt"
+content = """
+Content of file 1
+"""
+
+[[files]]
+path = "file2.txt"
+content = """
+Content of file 2
+"""
+</code></pre>
+<h2 id="info"><a class="header" href="#info"><code>[info]</code></a></h2>
+<p>Optional metadata describing the template. <code>name</code>, <code>description</code>, and <code>author</code>
+are shown by <code>spark list</code>. You can add any other keys for your own reference
+(for example a <code>reference</code> URL) — Spark ignores extra fields.</p>
+<p>The <code>[info]</code> values are also exposed back to the template as placeholders; see
+<a href="#metadata-placeholders">metadata placeholders</a> below.</p>
+<h2 id="options"><a class="header" href="#options"><code>[options]</code></a></h2>
+<p>Settings that control generation.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>Description</th><th>Example</th></tr>
+</thead>
+<tbody>
+<tr><td><code>git</code></td><td>Initialize a Git repository in the project directory.</td><td><code>git = true</code></td></tr>
+<tr><td><code>project_root</code></td><td>The project directory. A constant, or <code>{{$PROJECTNAME}}</code> to prompt.</td><td><code>project_root = "{{$PROJECTNAME}}"</code></td></tr>
+<tr><td><code>use_liquid</code></td><td>Enable <a href="#liquid-templating">Liquid templating</a>. Off by default.</td><td><code>use_liquid = true</code></td></tr>
+<tr><td><code>json_data</code></td><td>Embed JSON for <code>{{$.…}}</code> lookups. See <a href="#json-data">JSON data</a>.</td><td><em>(a table)</em></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="files"><a class="header" href="#files"><code>[[files]]</code></a></h2>
+<p>Each <code>[[files]]</code> entry is one output. <code>path</code> is where it goes and <code>content</code> is
+what it contains; both are rendered. An entry can also carry a
+<a href="#write-modes"><code>mode</code></a> to merge into an existing file instead of overwriting
+it.</p>
+<pre><code class="language-toml">[[files]]
+path = "src/main.rs"
+content = "fn main() {}"
+</code></pre>
+<p><code>path</code> is normally a filesystem location, but a scheme prefix can redirect it to
+<code>stdout</code>, <code>stderr</code>, or the clipboard — see <a href="#output-targets">Output targets</a>.</p>
+<h2 id="placeholder-format"><a class="header" href="#placeholder-format">Placeholder format</a></h2>
+<p>Use <code>{{$NAME}}</code> for a value to substitute. Placeholders work in both <code>content</code>
+and <code>path</code>, so file and directory names can be dynamic.</p>
+<pre><code class="language-toml">[[files]]
+path = "{{$PROJECTNAME}}/README.md"
+content = "# {{$PROJECTNAME}}"
+</code></pre>
+<p>Where values come from, and the built-in names, are covered in
+<a href="#placeholders-and-functions">Placeholders and functions</a> and
+<a href="#supplying-values">Supplying values</a>.</p>
+<h2 id="metadata-placeholders"><a class="header" href="#metadata-placeholders">Metadata placeholders</a></h2>
+<p>A template’s own <code>[info]</code> and <code>[options]</code> values are available to its files,
+paths, and anchors as placeholders:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Placeholder</th><th>Source</th><th>Example</th></tr>
+</thead>
+<tbody>
+<tr><td><code>INFO_NAME</code></td><td><code>[info] name</code></td><td><code>demo</code></td></tr>
+<tr><td><code>INFO_AUTHOR</code></td><td><code>[info] author</code></td><td><code>pwnxpl0it</code></td></tr>
+<tr><td><code>INFO_DESCRIPTION</code></td><td><code>[info] description</code></td><td><code>a demo template</code></td></tr>
+<tr><td><code>OPTIONS_GIT</code></td><td><code>[options] git</code> as <code>true</code>/<code>false</code></td><td><code>true</code></td></tr>
+<tr><td><code>OPTIONS_USE_LIQUID</code></td><td>effective <code>use_liquid</code></td><td><code>false</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>INFO_*</code> tokens appear only when the matching field is set. A supplied value of
+the same name (environment variable, config keyword, or <code>--from</code>) takes
+precedence over the template’s own metadata.</p>
+<pre><code class="language-toml">[info]
+name = "demo"
+author = "pwnxpl0it"
+
+[[files]]
+path = "README.md"
+content = "# {{$INFO_NAME}}\n\nGenerated by {{$INFO_AUTHOR}} on {{$YYYY}}."
+</code></pre>
+<p>When Liquid is enabled, the same values are also available as the <code>info</code> and
+<code>options</code> objects; see <a href="#liquid-templating">Liquid templating</a>.</p>
+<h2 id="escaping-a-placeholder"><a class="header" href="#escaping-a-placeholder">Escaping a placeholder</a></h2>
+<p>To emit a literal <code>{{$NAME}}</code> in the output, double the dollar sign. <code>{{$$NAME}}</code>
+is never resolved and is written out as <code>{{$NAME}}</code>. <code>spark init</code> applies this
+escape automatically to any captured file that already contains
+placeholder-like text.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="placeholders-and-functions"><a class="header" href="#placeholders-and-functions">Placeholders and functions</a></h1>
+<p>A placeholder is <code>{{$NAME}}</code>. Spark resolves it from a value you supply (see
+<a href="#supplying-values">Supplying values</a>), from one of the built-ins below, or by running a
+function.</p>
+<h2 id="built-in-placeholders"><a class="header" href="#built-in-placeholders">Built-in placeholders</a></h2>
+<p>These are always available unless you override them:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Placeholder</th><th>Value</th><th>Example</th></tr>
+</thead>
+<tbody>
+<tr><td><code>PROJECTNAME</code></td><td>Prompts for the project name (reused everywhere).</td><td></td></tr>
+<tr><td><code>CURRENTDIR</code></td><td>Current directory name.</td><td><code>pwd=/foo/bar</code> → <code>bar</code></td></tr>
+<tr><td><code>HOME</code></td><td>Home directory.</td><td><code>/home/user</code></td></tr>
+<tr><td><code>YYYY</code></td><td>Year, four digits.</td><td><code>2026</code></td></tr>
+<tr><td><code>YY</code></td><td>Year, two digits.</td><td><code>26</code></td></tr>
+<tr><td><code>MM</code></td><td>Month.</td><td><code>2</code></td></tr>
+<tr><td><code>DD</code></td><td>Day.</td><td><code>24</code></td></tr>
+<tr><td><code>NOW</code></td><td>Local date and time.</td><td><code>2026-02-23 22:22:38.151 +00:00</code></td></tr>
+<tr><td><code>NOW_UTC</code></td><td>Date and time in UTC.</td><td><code>2026-02-23 22:21:17.897 UTC</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>PROJECTNAME</code> is special: it is resolved the first time any file, path, or
+<code>project_root</code> references it, and the answer is reused for the whole run.</p>
+<h2 id="functions"><a class="header" href="#functions">Functions</a></h2>
+<p>A function runs when you write <code>{{$NAME:FUNCTION}}</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Description</th><th>Example</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read</code></td><td>Prompt for a value on stdin.</td><td><code>{{$VAR:read}}</code></td></tr>
+<tr><td><code>read("Label")</code></td><td>Prompt with a custom label instead of the variable name.</td><td><code>{{$VAR:read("Project name")}}</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-toml">[[files]]
+path = "example.txt"
+content = """
+User input: {{$USER_INPUT:read}}
+"""
+</code></pre>
+<p>A <code>:read</code> value is resolved once and reused: if file 1 prompts for
+<code>{{$TOKEN:read}}</code>, file 2’s <code>{{$TOKEN}}</code> gets the same answer. A value already
+supplied another way (environment variable, config keyword, <code>--from</code>, or JSON)
+satisfies the <code>:read</code> without prompting.</p>
+<blockquote>
+<p>Because environment variables are placeholders, an exported variable silently
+satisfies a <code>:read</code> of the same name. See <a href="#supplying-values">Supplying values</a>.</p>
+</blockquote>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="supplying-values"><a class="header" href="#supplying-values">Supplying values</a></h1>
+<p>A placeholder can get its value from several sources. When the same name is
+defined in more than one, the higher-priority source wins. From lowest to
+highest:</p>
+<ol>
+<li>Built-ins (<code>HOME</code>, <code>NOW</code>, <code>YYYY</code>, …) and <strong>every environment variable</strong>
+(with <code>.env</code> loaded first).</li>
+<li>The <code>[Keywords]</code> table in your config file.</li>
+<li><code>--from key=value</code> pairs on the command line.</li>
+</ol>
+<p>JSON data (<code>--json</code> or <code>[options.json_data]</code>) is separate: it feeds <code>{{$.path}}</code>
+lookups rather than the keyword map. See <a href="#json-data">JSON data</a>.</p>
+<h2 id="from-the-command-line---from"><a class="header" href="#from-the-command-line---from">From the command line: <code>--from</code></a></h2>
+<p>Pass values directly to skip interactive prompts:</p>
+<pre><code class="language-sh">spark template --from "name=spark, author=pwnxpl0it, hackerman=yes"
+</code></pre>
+<p>Given this template:</p>
+<pre><code class="language-toml">[[files]]
+path = "README.md"
+content = """
+# {{$name}}
+
+Created by {{$author}}
+
+Hackerman mode: {{$hackerman}}
+"""
+</code></pre>
+<p><code>--from "name=MyProject, author=JohnDoe, hackerman=no"</code> produces:</p>
+<pre><code class="language-md"># MyProject
+
+Created by JohnDoe
+
+Hackerman mode: no
+</code></pre>
+<p><code>--from</code> can be repeated, and a comma stays inside a value when the text after it
+has no <code>=</code>:</p>
+<pre><code class="language-sh">spark template --from "tags=rust,cli" --from "author=JohnDoe"
+</code></pre>
+<h2 id="environment-variables-and-env"><a class="header" href="#environment-variables-and-env">Environment variables and <code>.env</code></a></h2>
+<p>Any environment variable is usable as a placeholder, and Spark loads a <code>.env</code>
+file from the working directory first.</p>
+<pre><code class="language-env">DB_HOST=localhost
+DB_PORT=5432
+</code></pre>
+<pre><code class="language-toml">[[files]]
+path = "config.py"
+content = """
+DB_HOST = "{{$DB_HOST}}"
+DB_PORT = "{{$DB_PORT}}"
+"""
+</code></pre>
+<h2 id="config-keywords"><a class="header" href="#config-keywords">Config keywords</a></h2>
+<p>Define your own reusable values in <code>[Keywords]</code> in the config file
+(<code>~/.config/spark/config.toml</code>, or the path given with <code>-c</code>/<code>--config</code>):</p>
+<pre><code class="language-toml">[Keywords]
+AUTHOR = "Mohamed Tarek"
+USERNAME = "@pwnxpl0it"
+GITHUB = "https://github.com/pwnxpl0it"
+</code></pre>
+<p>Every template can then use <code>{{$AUTHOR}}</code>, <code>{{$GITHUB}}</code>, and so on.</p>
+<h2 id="unresolved-placeholders"><a class="header" href="#unresolved-placeholders">Unresolved placeholders</a></h2>
+<p>A <code>{{$NAME}}</code> with no value from any source is replaced with an empty string and
+a warning is printed. Pass <code>--strict</code> to abort instead:</p>
+<pre><code class="language-sh">spark template --strict
+</code></pre>
+<p>Library callers choose the behaviour with
+<code>Context::on_missing(MissingPolicy::{Empty, Keep, Error})</code>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="json-data"><a class="header" href="#json-data">JSON data</a></h1>
+<p>Spark can drive placeholders from JSON, using <code>jq</code>-style paths. A JSON
+placeholder looks like <code>{{$.user.name}}</code> and works in both paths and content.</p>
+<p>JSON lookups use <a href="https://github.com/01mf02/jaq"><code>jaq</code></a>, a pure-Rust implementation of <code>jq</code>, so there is no
+external C dependency.</p>
+<h2 id="from-a-file---json"><a class="header" href="#from-a-file---json">From a file: <code>--json</code></a></h2>
+<pre><code class="language-json">{
+  "user": {
+    "id": "12345",
+    "name": "John Doe",
+    "email": "john.doe@example.com"
+  },
+  "project": { "slug": "demo_app" },
+  "status": ["200 OK"]
+}
+</code></pre>
+<pre><code class="language-toml">[[files]]
+path = "{{$.project.slug}}/README.md"
+content = """
+User ID: {{$.user.id}}
+User Name: {{$.user.name}}
+User Email: {{$.user.email}}
+Response Status: {{$.status[0]}}
+"""
+</code></pre>
+<pre><code class="language-sh">spark template --json data.json
+</code></pre>
+<p>The <code>--json</code> path is resolved relative to where you run the command, before
+<code>--output-dir</code> takes effect.</p>
+<h2 id="embedded-in-the-template"><a class="header" href="#embedded-in-the-template">Embedded in the template</a></h2>
+<p>Put the data under <code>[options.json_data]</code> so the template is self-contained:</p>
+<pre><code class="language-toml">[options]
+git = false
+use_liquid = false
+
+[options.json_data]
+status = ["200 OK"]
+
+[options.json_data.user]
+id = "12345"
+name = "John Doe"
+email = "john.doe@example.com"
+
+[options.json_data.project]
+slug = "demo_app"
+
+[[files]]
+path = "{{$.project.slug}}/profile.txt"
+content = """
+Hello {{$.user.name}}
+"""
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="write-modes"><a class="header" href="#write-modes">Write modes</a></h1>
+<p>By default a <code>[[files]]</code> entry <strong>overwrites</strong> its destination. Set a <code>mode</code> on
+the entry to merge the rendered content into a file that already exists instead,
+so a template can ship incremental changes — extra rules, a config block, a diff
+— that people apply on top of their own files without losing them.</p>
+<p>Patch modes do <strong>not</strong> need <code>--force</code>; editing an existing file is the whole
+point.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>mode</code></th><th>Behaviour</th><th>Extra fields</th></tr>
+</thead>
+<tbody>
+<tr><td><code>overwrite</code></td><td>Replace the file (default — same as omitting <code>mode</code>).</td><td>—</td></tr>
+<tr><td><code>append</code></td><td>Add content to the <strong>end</strong> of the file (creates it if missing).</td><td>—</td></tr>
+<tr><td><code>prepend</code></td><td>Add content to the <strong>start</strong> of the file.</td><td>—</td></tr>
+<tr><td><code>insert</code></td><td>Insert on the line(s) before/after the <strong>first</strong> line containing <code>anchor</code>. Falls back to <code>append</code> when the anchor is absent.</td><td><code>anchor</code>, <code>position</code></td></tr>
+<tr><td><code>block</code></td><td>Maintain an idempotent, marker-delimited block. Re-applying replaces the block in place.</td><td><code>marker</code></td></tr>
+<tr><td><code>patch</code></td><td>Apply the content to the file as a <strong>unified diff</strong>.</td><td>—</td></tr>
+</tbody>
+</table>
+</div>
+<p>A newline always separates existing content from appended or prepended content.
+<code>anchor</code> and <code>marker</code> are rendered like any other field. Patch modes apply only
+to filesystem targets; for <code>stdout://</code>, <code>clipboard://</code>, and the like the
+rendered fragment is written as-is.</p>
+<h2 id="append"><a class="header" href="#append">append</a></h2>
+<p>Add to the end of a file; nothing already there is touched.</p>
+<pre><code class="language-toml">[[files]]
+path = "CLAUDE.md"
+mode = "append"
+content = """
+
+## Added by the shared template
+- Always run `cargo test` before committing.
+"""
+</code></pre>
+<h2 id="insert"><a class="header" href="#insert">insert</a></h2>
+<p>Place content relative to the first line matching <code>anchor</code>.</p>
+<pre><code class="language-toml">[[files]]
+path = "CLAUDE.md"
+mode = "insert"
+anchor = "## Conventions"
+position = "after"          # "before" | "after" (default: after)
+content = "- Prefer `eprintln!` for progress messages."
+</code></pre>
+<h2 id="block"><a class="header" href="#block">block</a></h2>
+<p>Maintain an idempotent block, delimited by
+<code>&lt;!-- spark:&lt;marker&gt; start --&gt;</code> / <code>&lt;!-- spark:&lt;marker&gt; end --&gt;</code> comment markers.
+Re-running updates the block instead of duplicating it.</p>
+<pre><code class="language-toml">[[files]]
+path = "CLAUDE.md"
+mode = "block"
+marker = "agent-rules"      # optional; defaults to "spark"
+content = """
+- Never commit secrets.
+- Keep functions small.
+"""
+</code></pre>
+<h2 id="patch"><a class="header" href="#patch">patch</a></h2>
+<p><code>content</code> is a unified diff applied to the file.</p>
+<pre><code class="language-toml">[[files]]
+path = "Cargo.toml"
+mode = "patch"
+content = """
+--- a
++++ b
+@@ -1,3 +1,3 @@
+ [package]
+-version = "1.0.0"
++version = "1.1.0"
+ edition = "2021"
+"""
+</code></pre>
+<blockquote>
+<p><code>--dry-run</code> prints the patch <strong>fragment</strong> (what gets merged) with its mode, not
+the final merged file — the merge reads the destination, which a dry run never
+touches.</p>
+</blockquote>
+<h2 id="from-the-library"><a class="header" href="#from-the-library">From the library</a></h2>
+<p>Set the mode with the <code>File</code> builder:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>File::create(path, content).with_mode(FileMode::Append);
+File::create(path, content)
+    .with_mode(FileMode::Insert)
+    .with_anchor("## Conventions")
+    .with_position(Position::After);
+File::create(path, content)
+    .with_mode(FileMode::Block)
+    .with_marker("agent-rules");
+<span class="boring">}</span></code></pre>
+<p>Ready-to-run templates for every mode live in <a href="https://github.com/pwnxpl0it/spark/tree/main/examples/patch-modes"><code>examples/patch-modes/</code></a> —
+each folder has a seed file and a template to run against it.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="output-targets"><a class="header" href="#output-targets">Output targets</a></h1>
+<p>By default a <code>[[files]]</code> <code>path</code> is a filesystem path. Prefix it with a scheme to
+send the rendered output somewhere else.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Scheme</th><th>Behaviour</th></tr>
+</thead>
+<tbody>
+<tr><td><em>(none)</em></td><td>Write to the filesystem.</td></tr>
+<tr><td><code>file://path</code></td><td>Write to <code>path</code> on the filesystem (explicit).</td></tr>
+<tr><td><code>stdout://</code></td><td>Write rendered content to <strong>stdout</strong>.</td></tr>
+<tr><td><code>stderr://</code></td><td>Write rendered content to <strong>stderr</strong>.</td></tr>
+<tr><td><code>clipboard://</code></td><td>Copy rendered content to the system clipboard.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Unrecognized schemes (for example <code>ftp://</code>) are not treated as targets and fall
+back to plain filesystem output.</p>
+<p>All progress messages go to stderr, so a <code>stdout://</code> target can be piped
+cleanly.</p>
+<h2 id="examples"><a class="header" href="#examples">Examples</a></h2>
+<p>Print to stdout instead of writing a file:</p>
+<pre><code class="language-toml">[[files]]
+path = "stdout://"
+content = "Hello {{$NAME}}!"
+</code></pre>
+<p>Send a message to stderr:</p>
+<pre><code class="language-toml">[[files]]
+path = "stderr://"
+content = "warning: {{$MESSAGE}}"
+</code></pre>
+<p>An explicit filesystem path:</p>
+<pre><code class="language-toml">[[files]]
+path = "file://src/main.rs"
+content = "fn main() {}"
+</code></pre>
+<p>Copy to the clipboard:</p>
+<pre><code class="language-toml">[[files]]
+path = "clipboard://"
+content = """
+{ "api_key": "{{$API_KEY}}" }
+"""
+</code></pre>
+<p>Mix targets freely in one template:</p>
+<pre><code class="language-toml">[[files]]
+path = "src/main.rs"       # normal file
+content = "fn main() {}"
+
+[[files]]
+path = "stdout://"         # also print a summary
+content = "Generated {{$PROJECTNAME}}"
+</code></pre>
+<h2 id="notes"><a class="header" href="#notes">Notes</a></h2>
+<ul>
+<li>Windows drive-letter paths such as <code>C:\Users\foo</code> are never mistaken for
+protocol URIs — the scheme detector requires more than one character before the
+colon.</li>
+<li>All templating (keyword replacement, JSON paths, Liquid) runs <strong>before</strong> the
+output is dispatched. The scheme prefix must be a literal string after
+replacement; <code>stdout://{{$TARGET}}</code> is not a dynamic target selector.</li>
+<li>The clipboard target needs the <code>clipboard</code> Cargo feature (on by default). On a
+headless system, or in a build without the feature, the write fails with
+<code>Error::OutputWrite</code> rather than panicking.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="liquid-templating"><a class="header" href="#liquid-templating">Liquid templating</a></h1>
+<p>Spark supports <a href="https://shopify.github.io/liquid/">Liquid</a> alongside its own placeholders — loops, filters,
+and conditionals for templates that need more than substitution.</p>
+<p>Liquid is <strong>off by default</strong>, because its <code>{{ }}</code> syntax collides with files such
+as GitHub Actions workflows, Jinja, Vue, or Handlebars templates. Turn it on per
+template with <code>use_liquid = true</code> in <code>[options]</code>, or per run with <code>--liquid</code>.
+<code>--no-liquid</code> forces it off.</p>
+<h2 id="processing-order"><a class="header" href="#processing-order">Processing order</a></h2>
+<p>For each file Spark always runs, in order:</p>
+<ol>
+<li><strong>Resolve</strong> functions (<code>:read</code>) and JSON paths (<code>{{$.…}}</code>).</li>
+<li><strong>Replace</strong> <code>{{$…}}</code> keywords.</li>
+<li><strong>Render</strong> Liquid (when enabled).</li>
+</ol>
+<p>So keyword and JSON values are available to Liquid filters and tags.</p>
+<pre><code class="language-toml">[[files]]
+path = "output.txt"
+content = """
+{% for i in (1..5) %}
+Example! {{ i }} {{ "{{$file:read}}" | append: ".html" }}
+{% endfor %}
+"""
+</code></pre>
+<p>Spark resolves and replaces <code>{{$file:read}}</code> first; Liquid then handles the loop
+and the filter. With <code>file = ff</code>:</p>
+<pre><code class="language-text">Example! 1 ff.html
+Example! 2 ff.html
+Example! 3 ff.html
+Example! 4 ff.html
+Example! 5 ff.html
+</code></pre>
+<h2 id="mixing-spark-keywords-with-liquid"><a class="header" href="#mixing-spark-keywords-with-liquid">Mixing Spark keywords with Liquid</a></h2>
+<p>Because both use <code>{{ }}</code>, wrap a Spark keyword in quotes so Liquid sees a string
+until after replacement:</p>
+<pre><code class="language-liquid">{{ "{{$PLACEHOLDER}}" | capitalize }}
+</code></pre>
+<p>Escaped tokens (<code>{{$$X}}</code>) need the same wrapping, or Liquid turned off.</p>
+<h2 id="template-metadata-in-liquid"><a class="header" href="#template-metadata-in-liquid">Template metadata in Liquid</a></h2>
+<p>The template’s own <code>[info]</code> and <code>[options]</code> values are injected as Liquid
+globals, so you can read and branch on them directly — these are real Liquid
+variables, not Spark keywords, so no wrapping is needed:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Variable</th><th>From</th></tr>
+</thead>
+<tbody>
+<tr><td><code>info.name</code>, <code>info.author</code>, <code>info.description</code></td><td><code>[info]</code></td></tr>
+<tr><td><code>options.git</code> (bool)</td><td><code>[options] git</code></td></tr>
+<tr><td><code>options.use_liquid</code> (bool)</td><td>effective <code>use_liquid</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-toml">[info]
+name = "demo"
+
+[options]
+git = true
+use_liquid = true
+
+[[files]]
+path = "CONTRIBUTING.md"
+content = """
+# Contributing to {{ info.name | capitalize }}
+{% if options.git %}Run `git clone` to get started.{% endif %}
+"""
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="command-reference"><a class="header" href="#command-reference">Command reference</a></h1>
+<pre><code class="language-text">spark [TEMPLATE] [OPTIONS]
+spark &lt;SUBCOMMAND&gt; [OPTIONS]
+</code></pre>
+<p>Run a template by name (looked up in the templates directory) or by path. With
+no template and no subcommand, Spark prints help.</p>
+<h2 id="subcommands"><a class="header" href="#subcommands">Subcommands</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Command</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>spark &lt;template&gt;</code></td><td>Generate from a template.</td></tr>
+<tr><td><code>spark list</code></td><td>List templates in the templates directory, with their descriptions.</td></tr>
+<tr><td><code>spark init</code></td><td>Build a template from the current directory’s files. See <a href="#creating-templates">Creating templates</a>.</td></tr>
+<tr><td><code>spark undo</code></td><td>Reverse the most recent generation. See <a href="#undo">Undo</a>.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>spark new</code> is not a subcommand — <code>new</code> is the starter template Spark writes to
+your templates directory on first run, so <code>spark new</code> generates from it.</p>
+<h2 id="options-1"><a class="header" href="#options-1">Options</a></h2>
+<p>These apply when generating from a template.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>-o, --output-dir &lt;DIR&gt;</code></td><td>Generate into <code>DIR</code> (created if needed).</td></tr>
+<tr><td><code>-n, --dry-run</code></td><td>Show what would be produced; write nothing.</td></tr>
+<tr><td><code>-f, --force</code></td><td>Overwrite existing files without asking.</td></tr>
+<tr><td><code>--from &lt;K=V,...&gt;</code></td><td>Supply placeholder values. Repeatable.</td></tr>
+<tr><td><code>--json &lt;FILE&gt;</code></td><td>Load JSON data for <code>{{$.…}}</code> lookups.</td></tr>
+<tr><td><code>--git</code></td><td>Initialize a Git repository, regardless of template options.</td></tr>
+<tr><td><code>--liquid</code> / <code>--no-liquid</code></td><td>Force Liquid rendering on or off for this run.</td></tr>
+<tr><td><code>--strict</code></td><td>Abort on an unresolved placeholder instead of warning.</td></tr>
+<tr><td><code>--allow-outside</code></td><td>Permit destinations that escape the working directory.</td></tr>
+<tr><td><code>--run-hooks</code></td><td>Execute the template’s <code>pre</code>/<code>post</code> hooks.</td></tr>
+<tr><td><code>-c, --config &lt;FILE&gt;</code></td><td>Use a specific config file. Works after subcommands too.</td></tr>
+<tr><td><code>-q, --quiet</code></td><td>Reduce output.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Every failure is printed as <code>error: …</code> and exits non-zero.</p>
+<h2 id="output-directory"><a class="header" href="#output-directory">Output directory</a></h2>
+<p>Files are created relative to the current directory by default. Point Spark
+elsewhere with <code>-o</code>/<code>--output-dir</code>; the directory is created if needed and
+relative <code>[[files]]</code> paths resolve from it. The template name and <code>--json</code> path
+are still looked up relative to where you ran the command.</p>
+<pre><code class="language-sh">spark python -o ~/projects/new_app
+</code></pre>
+<h2 id="dry-run"><a class="header" href="#dry-run">Dry run</a></h2>
+<p>See what a template would produce without touching the filesystem, the
+clipboard, or git:</p>
+<pre><code class="language-sh">spark template --dry-run      # or -n
+</code></pre>
+<p>Each file is printed as a <code>==&gt; path</code> header followed by its rendered content.
+A dry run also lists any hook commands without executing them.</p>
+<h2 id="existing-files"><a class="header" href="#existing-files">Existing files</a></h2>
+<p>Spark checks every destination before writing anything. If a file already exists
+it asks before overwriting, and refuses in non-interactive use. Pass
+<code>--force</code>/<code>-f</code> to overwrite without asking:</p>
+<pre><code class="language-sh">spark template --force
+</code></pre>
+<p>This guard applies to overwrite-mode entries only. <a href="#write-modes">Patch modes</a>
+are meant to edit existing files, so they skip the check and merge instead.
+Library callers use <code>Context::force(true)</code>; otherwise <code>extract_with_context</code>
+returns <code>Error::FileExists</code>.</p>
+<h2 id="writing-outside-the-working-directory"><a class="header" href="#writing-outside-the-working-directory">Writing outside the working directory</a></h2>
+<p>Destinations that can escape the working directory are refused before anything
+is written, so a template you did not author cannot quietly write to <code>~/.bashrc</code>
+or <code>/etc</code>. A path is rejected when, after <code>~</code>/<code>$VAR</code> expansion, it is <strong>absolute</strong>
+or contains a <code>..</code> component — in every write mode, including the patch modes.</p>
+<p>Pass <code>--allow-outside</code> (or <code>Context::allow_outside(true)</code>) to permit absolute and
+<code>..</code> destinations. Do this only for templates you trust, since it lets a template
+write anywhere you can.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="creating-templates"><a class="header" href="#creating-templates">Creating templates</a></h1>
+<p>You can write a template by hand (see <a href="#template-format">Template format</a>),
+or let Spark build one from files you already have.</p>
+<h2 id="from-the-current-directory"><a class="header" href="#from-the-current-directory">From the current directory</a></h2>
+<p>Run <code>spark init</code> in a directory and Spark captures every file into a template
+named after the directory:</p>
+<pre><code class="language-console">$ tree
+.
+├── lua
+│   └── test123
+│       └── init.lua
+└── plugin
+    └── init.lua
+
+$ spark init
+Creating Template: test123.toml
+</code></pre>
+<p>The generated <code>test123.toml</code> contains each file’s path and content:</p>
+<pre><code class="language-toml">[[files]]
+path = 'plugin/init.lua'
+content = '''
+require("test123")
+'''
+
+[[files]]
+path = 'lua/test123/init.lua'
+content = '''
+local M = {}
+-- ...
+'''
+</code></pre>
+<p>Any placeholder-looking text in the captured files is escaped (<code>{{$$…}}</code>) so the
+generated template reproduces them verbatim.</p>
+<h2 id="presetting-options"><a class="header" href="#presetting-options">Presetting <code>[options]</code></a></h2>
+<p><code>spark init</code> can embed an <code>[options]</code> table so you don’t have to hand-edit it:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--git</code></td><td>sets <code>git = true</code></td></tr>
+<tr><td><code>--liquid</code></td><td>sets <code>use_liquid = true</code></td></tr>
+<tr><td><code>--project-root VALUE</code></td><td>sets <code>project_root</code> (e.g. <code>--project-root '{{$PROJECTNAME}}'</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-console">$ spark init --git --project-root '{{$PROJECTNAME}}'
+Creating Template: test123.toml
+
+$ head -4 test123.toml
+[options]
+git = true
+project_root = "{{$PROJECTNAME}}"
+</code></pre>
+<p>A plain <code>spark init</code> with no option flags omits the <code>[options]</code> table entirely.</p>
+<h2 id="from-a-github-repository"><a class="header" href="#from-a-github-repository">From a GitHub repository</a></h2>
+<p>Pass <code>--from-github &lt;owner/repo&gt;</code> to build the template from a repository
+instead of the current directory. Spark shallow-clones the repo into a temporary
+directory using your installed <code>git</code> (so your existing auth works for private
+repos), captures its files, and writes <code>&lt;repo&gt;.toml</code>:</p>
+<pre><code class="language-console">$ spark init --from-github pwnxpl0it/spark
+Cloning: https://github.com/pwnxpl0it/spark.git
+Creating Template: spark.toml
+</code></pre>
+<ul>
+<li>Add a branch or tag with <code>@ref</code>: <code>spark init --from-github owner/repo@v2.0.1</code>.</li>
+<li>The repo’s <code>.git</code> directory is never captured, and its <code>.gitignore</code> is honored,
+so build artifacts stay out of the template.</li>
+<li>The <code>--git</code>, <code>--liquid</code>, and <code>--project-root</code> flags apply here too.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="git-integration"><a class="header" href="#git-integration">Git integration</a></h1>
+<p>Spark can initialize a Git repository as part of generation.</p>
+<p>Per run, with <code>--git</code>:</p>
+<pre><code class="language-sh">spark /path/to/template --git
+</code></pre>
+<p>Or set it in the template so it always happens:</p>
+<pre><code class="language-toml">[options]
+git = true
+project_root = "{{$PROJECTNAME}}"   # prompts for the name; a constant also works
+</code></pre>
+<p>The repository is initialized inside the template’s <code>project_root</code> (the
+generated project directory). <code>--git</code> only sets <code>project_root</code> to
+<code>{{$PROJECTNAME}}</code> when the template leaves it empty.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="hooks"><a class="header" href="#hooks">Hooks</a></h1>
+<p>A template can declare shell commands to run before and after generation in a
+top-level <code>[hooks]</code> table. <code>pre</code> commands run before any file is written; <code>post</code>
+commands run after every file is written (and after git init, if enabled).</p>
+<pre><code class="language-toml">[hooks]
+pre  = ["command -v cargo"]            # bail out early if a tool is missing
+post = ["cargo fmt", "cargo build"]    # finalise the generated project
+
+[[files]]
+path = "src/main.rs"
+content = "fn main() {}"
+</code></pre>
+<h2 id="hooks-are-opt-in"><a class="header" href="#hooks-are-opt-in">Hooks are opt-in</a></h2>
+<p>Hooks run arbitrary shell commands, so Spark <strong>never runs them unless you ask</strong>.
+Generating a template that defines hooks does nothing by default except print a
+note:</p>
+<pre><code class="language-sh">spark my-template
+# note: template defines 2 hook(s); re-run with --run-hooks to execute them
+</code></pre>
+<p>Pass <code>--run-hooks</code> to execute them:</p>
+<pre><code class="language-sh">spark my-template --run-hooks
+</code></pre>
+<p>This keeps you in control when generating from a template you did not write:
+review it first, then opt in. Commands run through the platform shell (<code>sh -c</code>
+on Unix, <code>cmd /C</code> on Windows).</p>
+<h2 id="working-directory"><a class="header" href="#working-directory">Working directory</a></h2>
+<p><code>pre</code> commands run in the directory Spark runs in (the <code>-o DIR</code> target when
+given, otherwise the current directory) — the project does not exist yet.</p>
+<p><code>post</code> commands run <strong>inside the template’s <code>project_root</code></strong> (the generated
+project), so <code>cargo build</code>, <code>npm install</code>, and similar finalizers act on the new
+project. When the template sets no <code>project_root</code>, <code>post</code> commands run in the
+directory Spark runs in.</p>
+<h2 id="reviewing-hooks-first"><a class="header" href="#reviewing-hooks-first">Reviewing hooks first</a></h2>
+<p><code>--dry-run</code> lists a template’s hook commands and never executes them:</p>
+<pre><code class="language-sh">spark my-template --dry-run
+# ...
+# hooks (skipped without --run-hooks)
+#   pre  command -v cargo
+#   post cargo fmt
+#   post cargo build
+</code></pre>
+<h2 id="failure-behavior"><a class="header" href="#failure-behavior">Failure behavior</a></h2>
+<p>Commands in a phase run in order and stop at the first one that exits non-zero.
+A failing <code>pre</code> command aborts before any file is written; a failing <code>post</code>
+command surfaces as <code>error:</code> with a non-zero exit, after the files are on disk.
+Hook side effects are external and are not tracked or reversed by Spark.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="undo"><a class="header" href="#undo">Undo</a></h1>
+<p>Every run that writes to disk records how to reverse itself. <code>spark undo</code> rolls
+back the <strong>most recent</strong> generation:</p>
+<pre><code class="language-sh">spark my-template      # writes files (and records an undo manifest)
+spark undo             # deletes files it created, restores files it overwrote
+</code></pre>
+<ul>
+<li>Files Spark <strong>created</strong> are deleted.</li>
+<li>Files Spark <strong>overwrote</strong> or merged into with any non-overwrite mode
+(<code>append</code>, <code>prepend</code>, <code>insert</code>, <code>block</code>, <code>patch</code>) are restored to their exact
+previous content.</li>
+<li>Directories Spark created are removed when undo leaves them empty (deepest
+first). A directory you already had, or one that still holds files, is kept.</li>
+<li><code>stdout://</code>, <code>stderr://</code>, and <code>clipboard://</code> targets are not tracked — there is
+nothing on disk to reverse.</li>
+</ul>
+<p>The manifest is stored next to your config file, so your generated project stays
+clean. It holds only the last run: <code>undo</code> reverses the latest generation and then
+clears itself.</p>
+<blockquote>
+<p>Library callers get the same information from <code>Template::extract_with_undo</code>,
+which returns an <code>UndoLog</code> alongside the rendered files; call <code>UndoLog::apply()</code>
+to reverse the writes.</p>
+</blockquote>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="rust-api"><a class="header" href="#rust-api">Rust API</a></h1>
+<p>Spark is a library crate as well as a CLI. You can embed the template engine to
+render in memory, scaffold files, and handle typed errors without shelling out.</p>
+<h2 id="add-the-dependency"><a class="header" href="#add-the-dependency">Add the dependency</a></h2>
+<pre><code class="language-toml">[dependencies]
+spark = { git = "https://github.com/pwnxpl0it/spark" }
+serde_json = "1"   # for the json!() macro used below
+</code></pre>
+<h2 id="core-types"><a class="header" href="#core-types">Core types</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Type</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Template</code></td><td>A parsed template (files + options + info).</td></tr>
+<tr><td><code>Context</code></td><td>Variables, JSON data, and interactivity mode.</td></tr>
+<tr><td><code>RenderedFile</code></td><td>Output of <code>render</code> — evaluated path and content.</td></tr>
+<tr><td><code>Error</code></td><td>Typed error enum (<code>InvalidPath</code>, <code>MissingVariable</code>, <code>Io</code>, …).</td></tr>
+<tr><td><code>Result&lt;T&gt;</code></td><td><code>std::result::Result&lt;T, spark::Error&gt;</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="parse-a-template"><a class="header" href="#parse-a-template">Parse a template</a></h2>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use spark::Template;
+
+// From a string
+let template = Template::from_str(r#"
+[[files]]
+path = "{{$DIR}}/README.md"
+content = "# {{$NAME}}"
+"#)?;
+
+// From a file. Rust does not expand `~`, so build the path explicitly.
+let home = std::env::var("HOME").expect("HOME not set");
+let template = Template::from_file(format!("{home}/.config/spark/templates/rust.toml"))?;
+<span class="boring">}</span></code></pre>
+<h2 id="build-a-template-in-code"><a class="header" href="#build-a-template-in-code">Build a template in code</a></h2>
+<pre class="playground"><code class="language-rust">use spark::{Template, File, Information};
+
+let template = Template::builder()
+    .with_info(Information::new(Some("My App".into()), Some("me".into()), None))
+    .with_file(File::create("src/main.rs", "fn main() {}"))
+    .with_file(File::create("README.md", "# {{$NAME}}"));</code></pre>
+<h2 id="render-in-memory"><a class="header" href="#render-in-memory">Render in memory</a></h2>
+<p><code>Template::render</code> evaluates every placeholder and returns <code>Vec&lt;RenderedFile&gt;</code>
+without touching the filesystem — useful for tests and previews.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use spark::{Template, Context};
+
+let template = Template::from_str(r#"
+[[files]]
+path = "{{$SLUG}}/main.rs"
+content = "// generated for {{$AUTHOR}}"
+"#)?;
+
+let ctx = Context::new()
+    .with_var("SLUG",   "my_crate")
+    .with_var("AUTHOR", "Alice")
+    .non_interactive();            // never blocks on stdin
+
+let files = template.render(&amp;ctx)?;
+assert_eq!(files[0].path,    "my_crate/main.rs");
+assert_eq!(files[0].content, "// generated for Alice");
+<span class="boring">}</span></code></pre>
+<h2 id="supply-variables-from-a-map-or-array"><a class="header" href="#supply-variables-from-a-map-or-array">Supply variables from a map or array</a></h2>
+<p><code>Context::with_vars</code> accepts any iterator of pairs, including a <code>HashMap</code>. Bare
+keys like <code>"NAME"</code> are formatted as <code>{{$NAME}}</code> automatically.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use spark::{Template, Context};
+
+let ctx = Context::new()
+    .with_vars([("NAME", "alice"), ("ROLE", "admin")])
+    .non_interactive();
+<span class="boring">}</span></code></pre>
+<p>Prefer <code>with_vars</code> over <code>Context::from(hashmap)</code>: <code>From</code> copies keys as-is, so
+they must already be in <code>{{$NAME}}</code> form.</p>
+<h2 id="write-files-to-disk"><a class="header" href="#write-files-to-disk">Write files to disk</a></h2>
+<p><code>Template::extract_with_context</code> renders <strong>and</strong> writes — to the filesystem,
+<code>stdout://</code>, <code>stderr://</code>, or <code>clipboard://</code>.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use spark::{Template, Context};
+
+let template = Template::from_file("templates/backend.toml")?;
+let ctx = Context::new().with_var("NAME", "my_service").non_interactive();
+
+let written = template.extract_with_context(&amp;ctx)?;
+for f in &amp;written {
+    println!("wrote → {}", f.path);
+}
+<span class="boring">}</span></code></pre>
+<p>On a headless system a <code>clipboard://</code> write fails with <code>Error::OutputWrite</code>
+rather than panicking. Build with <code>--no-default-features</code> to drop clipboard
+support entirely.</p>
+<h2 id="supply-json-data"><a class="header" href="#supply-json-data">Supply JSON data</a></h2>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use spark::{Template, Context};
+use serde_json::json;
+
+let template = Template::from_str(r#"
+[[files]]
+path = "{{$.user.name}}/profile.txt"
+content = "Email: {{$.user.email}}"
+"#)?;
+
+let ctx = Context::new()
+    .with_json(json!({ "user": { "name": "alice", "email": "alice@example.com" } }))
+    .non_interactive();
+
+let files = template.render(&amp;ctx)?;
+assert_eq!(files[0].path, "alice/profile.txt");
+<span class="boring">}</span></code></pre>
+<h2 id="handle-errors"><a class="header" href="#handle-errors">Handle errors</a></h2>
+<pre class="playground"><code class="language-rust">use spark::{Template, Context, Error, File};
+
+let template = Template::builder()
+    .with_file(File::create("{{$PROJECTNAME}}/main.rs", "fn main() {}"));
+
+let ctx = Context::new().non_interactive(); // PROJECTNAME not supplied
+
+match template.render(&amp;ctx) {
+    Err(Error::MissingVariable(name)) =&gt; eprintln!("missing: {name}"),
+    Err(e) =&gt; eprintln!("error: {e}"),
+    Ok(files) =&gt; { /* ... */ }
+}</code></pre>
+<h2 id="full-reference"><a class="header" href="#full-reference">Full reference</a></h2>
+<pre><code class="language-sh">cargo doc --open
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="example-templates"><a class="header" href="#example-templates">Example templates</a></h1>
+<p>A few complete templates to adapt. Each is a single <code>.toml</code> file you can drop in
+your templates directory.</p>
+<h2 id="neovim-plugin"><a class="header" href="#neovim-plugin">Neovim plugin</a></h2>
+<pre><code class="language-toml">[options]
+git = true
+project_root = "{{$PROJECTNAME}}"
+
+[info]
+name = "Neovim Plugin"
+description = "A template for a nvim plugin"
+author = "Mohamed Tarek @pwnxpl0it"
+
+[[files]]
+path = "{{$PROJECTNAME}}/lua/{{$PROJECTNAME}}/init.lua"
+content = """
+local M = {}
+
+M.config = {}
+
+M.setup = function(config)
+    if config ~= nil then
+        M.config = config
+    end
+end
+
+return M
+"""
+
+[[files]]
+path = "{{$PROJECTNAME}}/plugin/init.lua"
+content = """
+require("{{$PROJECTNAME}}")
+"""
+</code></pre>
+<h2 id="python-package"><a class="header" href="#python-package">Python package</a></h2>
+<p>Uses <code>:read</code> prompts and Liquid filters.</p>
+<pre><code class="language-toml">[info]
+name = "Python Package"
+description = "A template for creating a Python package."
+author = "Mohamed Tarek @pwnxpl0it"
+
+[options]
+git = true
+project_root = "{{$PROJECTNAME}}"
+use_liquid = true
+
+[[files]]
+path = "{{$PROJECTNAME}}/setup.py"
+content = """
+from setuptools import setup, find_packages
+
+setup(
+    name="{{$PROJECTNAME}}",
+    version="0.1.0",
+    author="{{$AUTHOR:read}}",
+    description="{{$DESCRIPTION:read}}",
+    packages=find_packages(),
+    install_requires=[],
+)
+"""
+
+[[files]]
+path = "{{$PROJECTNAME}}/README.md"
+content = """
+# {{ "{{$PROJECTNAME}}" | capitalize }}
+
+{{$DESCRIPTION}}
+"""
+
+[[files]]
+path = "{{$PROJECTNAME}}/.gitignore"
+content = """
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+"""
+</code></pre>
+<h2 id="jekyll-blog-post"><a class="header" href="#jekyll-blog-post">Jekyll blog post</a></h2>
+<p>Writes a new post using date built-ins and a private <code>BLOGPATH</code> loaded from your
+<a href="#config-keywords">config keywords</a>.</p>
+<pre><code class="language-toml">[info]
+name = "new_post"
+description = "New Jekyll post"
+author = "Mohamed Tarek @pwnxpl0it"
+
+[[files]]
+path = "{{$BLOGPATH}}/_posts/{{$YYYY}}-{{$MM}}-{{$DD}}-{{$blogtitle:read}}.markdown"
+content = """
+---
+layout: post
+title: "{{$blogtitle}}"
+date: {{$NOW_UTC}}
+tags: {{$Tags:read}}
+---
+
+"""
+</code></pre>
+<h2 id="browser-extension"><a class="header" href="#browser-extension">Browser extension</a></h2>
+<pre><code class="language-toml">[options]
+git = true
+project_root = "{{$PROJECTNAME}}"
+
+[info]
+name = "browser_extension"
+description = "A template for creating a browser extension"
+author = "Mohamed Tarek @pwnxpl0it"
+
+[[files]]
+path = "{{$PROJECTNAME}}/manifest.json"
+content = """
+{
+  "manifest_version": 3,
+  "name": "{{$PROJECTNAME}}",
+  "version": "1.0.1",
+  "content_scripts": [
+    { "matches": ["&lt;all_urls&gt;"], "js": ["content.js"] }
+  ]
+}
+"""
+
+[[files]]
+path = "{{$PROJECTNAME}}/content.js"
+content = """
+console.log("Hello world!")
+"""
+</code></pre>
+<p>The <code>[info]</code> section can hold any extra keys (such as a <code>reference</code> URL); they
+are never written out, but are handy when sharing a template.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="editor-integration"><a class="header" href="#editor-integration">Editor integration</a></h1>
+<h2 id="neovim"><a class="header" href="#neovim">Neovim</a></h2>
+<p><a href="https://github.com/pwnxpl0it/spark.nvim">spark.nvim</a> is a Neovim plugin that drives Spark from the editor, so you
+can pick a template and generate a project without leaving Neovim.</p>
+<p>See the plugin’s repository for installation and configuration:
+<a href="https://github.com/pwnxpl0it/spark.nvim">https://github.com/pwnxpl0it/spark.nvim</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="development"><a class="header" href="#development">Development</a></h1>
+<p>Build, test, and lint:</p>
+<pre><code class="language-sh">cargo build
+cargo test                                   # unit + doc tests
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo run -- [TEMPLATE] [OPTIONS]
+</code></pre>
+<p>CI runs fmt, clippy (with default features and <code>--no-default-features</code>), and the
+tests on a single Linux runner for pull requests to <code>main</code> and pushes to <code>main</code>.
+Cross-platform binaries are built only by the release workflow when a GitHub
+release is published.</p>
+<p>Tests live in <code>#[cfg(test)]</code> modules inside each source file. They cover
+keywords, functions, utilities, templates (JSON paths, Liquid ordering,
+escaping, and the overwrite and path guards), options, config, and the CLI.</p>
+<h2 id="building-these-docs"><a class="header" href="#building-these-docs">Building these docs</a></h2>
+<p>The documentation is an <a href="https://rust-lang.github.io/mdBook/">mdBook</a>. Install it and serve locally:</p>
+<pre><code class="language-sh">cargo install mdbook
+mdbook serve docs --open      # live-reload at http://localhost:3000
+mdbook build docs             # render to docs/book/
+</code></pre>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+        <script>
+        window.addEventListener('load', function() {
+            window.setTimeout(window.print, 100);
+        });
+        </script>
+
+
+    </div>
+    </body>
+</html>
