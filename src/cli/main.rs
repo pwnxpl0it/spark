@@ -365,6 +365,21 @@ fn run_template(
     // `--run-hooks` a template's hooks are never executed.
     let hooks = parsed_template.hooks.clone();
 
+    if args.diff {
+        // Read-only drift check. Enter --output-dir when it exists so relative
+        // paths resolve against the generated project, but never create it.
+        if let Some(out) = &args.output_dir {
+            if out.is_dir() {
+                std::env::set_current_dir(out).map_err(|e| {
+                    Error::Custom(format!("cannot enter '{}': {}", out.display(), e))
+                })?;
+            }
+        }
+        let diffs = parsed_template.diff(&context)?;
+        print_diff(&diffs);
+        return Ok(());
+    }
+
     if args.dry_run {
         let rendered = parsed_template.render(&context)?;
         print_dry_run(
@@ -493,6 +508,81 @@ fn print_hook_plan(hooks: &Hooks, run_hooks: bool) {
     }
     for cmd in &hooks.post {
         eprintln!("  {} {}", "post".blue(), cmd);
+    }
+}
+
+/// Removes `\x1b[…m` SGR escape sequences, so a formatted line can be inspected
+/// by its plain text.
+fn strip_ansi(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            for d in chars.by_ref() {
+                if d == 'm' {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Prints the colored hunks of a before→after diff, dropping diffy's generic
+/// `--- original` / `+++ modified` header (the file is already named above).
+fn print_hunks(formatter: &diffy::PatchFormatter, before: &str, after: &str) {
+    let patch = diffy::create_patch(before, after);
+    let formatted = formatter.fmt_patch(&patch).to_string();
+    for line in formatted.lines() {
+        let plain = strip_ansi(line);
+        if plain.starts_with("--- ") || plain.starts_with("+++ ") {
+            continue;
+        }
+        // Drop the reset the suppressed header left dangling at a line start,
+        // and any now-empty line it sat on.
+        let line = line.strip_prefix("\x1b[0m").unwrap_or(line);
+        if line.is_empty() {
+            continue;
+        }
+        println!("{line}");
+    }
+    println!();
+}
+
+/// Prints a unified diff for every file the template would change, plus a
+/// one-line summary. Read-only: this backs `--diff`, nothing is written.
+fn print_diff(diffs: &[spark::FileDiff]) {
+    use spark::DiffStatus;
+    let formatter = diffy::PatchFormatter::new().with_color();
+    let (mut modified, mut new, mut unchanged, mut skipped) = (0u32, 0u32, 0u32, 0u32);
+
+    for d in diffs {
+        match d.status {
+            DiffStatus::Unchanged => unchanged += 1,
+            DiffStatus::Skipped => skipped += 1,
+            DiffStatus::New => {
+                new += 1;
+                println!("{} {}", "new:".green().bold(), d.path.bold());
+                print_hunks(&formatter, &d.before, &d.after);
+            }
+            DiffStatus::Modified => {
+                modified += 1;
+                println!("{} {}", "modified:".yellow().bold(), d.path.bold());
+                print_hunks(&formatter, &d.before, &d.after);
+            }
+        }
+    }
+
+    if modified == 0 && new == 0 {
+        eprintln!("{}: up to date", "diff".blue());
+    } else {
+        let mut summary = format!("{modified} modified, {new} new, {unchanged} up to date");
+        if skipped > 0 {
+            summary.push_str(&format!(", {skipped} skipped"));
+        }
+        eprintln!("\n{}: {}", "diff".blue(), summary);
     }
 }
 

@@ -58,6 +58,12 @@ pub struct Cli {
     #[arg(short = 'n', long, requires = "template")]
     pub dry_run: bool,
 
+    /// Show how the template's output differs from the files already on disk,
+    /// without writing anything. A drift check: values are supplied as for
+    /// generation (--from, --json, env, config).
+    #[arg(long, requires = "template", conflicts_with = "dry_run")]
+    pub diff: bool,
+
     /// Run the template's pre/post hooks (shell commands). Off by default:
     /// without this flag any hooks a template defines are skipped.
     #[arg(long, requires = "template")]
@@ -255,6 +261,15 @@ mod tests {
     fn from_flag_is_repeatable() {
         let cli = Cli::try_parse_from(["spark", "demo", "--from", "a=1", "--from", "b=2"]).unwrap();
         assert_eq!(cli.keywords, vec!["a=1".to_string(), "b=2".to_string()]);
+    }
+
+    #[test]
+    fn parses_diff_flag_and_conflicts_with_dry_run() {
+        let cli = Cli::try_parse_from(["spark", "demo", "--diff"]).unwrap();
+        assert!(cli.diff);
+        assert!(!cli.dry_run);
+        assert!(Cli::try_parse_from(["spark", "demo", "--diff", "--dry-run"]).is_err());
+        assert!(Cli::try_parse_from(["spark", "--diff"]).is_err());
     }
 
     #[test]

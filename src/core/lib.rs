@@ -89,7 +89,7 @@ pub use hooks::Hooks;
 pub use output_target::OutputTarget;
 pub use patch::{FileMode, Position};
 use serde::{Deserialize, Serialize};
-pub use templates::{Options, RenderedFile};
+pub use templates::{DiffStatus, FileDiff, Options, RenderedFile};
 pub use undo::{UndoEntry, UndoLog, UndoReport};
 
 /// Utility container for keyword operations and default variable initializations.
