@@ -28,6 +28,7 @@ These apply when generating from a template.
 |---|---|
 | `-o, --output-dir <DIR>` | Generate into `DIR` (created if needed). |
 | `-n, --dry-run` | Show what would be produced; write nothing. |
+| `--diff` | Show how the template's output differs from files already on disk; write nothing. |
 | `-f, --force` | Overwrite existing files without asking. |
 | `--from <K=V,...>` | Supply placeholder values. Repeatable. |
 | `--json <FILE>` | Load JSON data for `{{$.…}}` lookups. |
@@ -63,6 +64,27 @@ spark template --dry-run      # or -n
 
 Each file is printed as a `==> path` header followed by its rendered content.
 A dry run also lists any hook commands without executing them.
+
+## Diffing against an existing project
+
+When a template changes, projects generated from it drift out of date. `--diff`
+re-renders the template with the given values and shows, as a unified diff, how
+each file would change against what is already on disk — without writing
+anything:
+
+```sh
+spark service --from "PROJECTNAME=billing" --diff
+spark service --from "PROJECTNAME=billing" -o billing --diff   # diff a project in ./billing
+```
+
+Each file is reported as **new**, **modified**, or up to date; non-filesystem
+targets (`stdout://`, `clipboard://`, …) are skipped. Values come from the same
+places as generation (`--from`, `--json`, environment, config). Write modes are
+honored, so the diff reflects the actual result of applying the template now.
+
+Library callers get the structured form from `Template::diff`, which returns a
+`Vec<FileDiff>` (each with `before`/`after` content and a `status`); `FileDiff::unified`
+renders one entry as a unified diff.
 
 ## Existing files
 
