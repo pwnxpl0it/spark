@@ -74,13 +74,32 @@ anything:
 
 ```sh
 spark service --from "PROJECTNAME=billing" --diff
-spark service --from "PROJECTNAME=billing" -o billing --diff   # diff a project in ./billing
+spark --diff                                   # from a generated project: reads .spark.lock
 ```
 
 Each file is reported as **new**, **modified**, or up to date; non-filesystem
-targets (`stdout://`, `clipboard://`, …) are skipped. Values come from the same
-places as generation (`--from`, `--json`, environment, config). Write modes are
-honored, so the diff reflects the actual result of applying the template now.
+targets (`stdout://`, `clipboard://`, …) are skipped. Write modes are honored, so
+the diff reflects the actual result of applying the template now.
+
+### The lock file
+
+Every generation writes a `.spark.lock` in the directory it ran from, recording
+the template name and the values you supplied:
+
+```toml
+template = "service"
+spark_version = "3.0.0"
+
+[answers]
+PROJECTNAME = "billing"
+```
+
+So `spark --diff` with no template re-renders using the recorded template and
+answers — run it from where you generated the project and you see its drift
+without retyping anything. Explicitly passed values (`--from`, `--json`,
+environment, config) override the recorded ones. The lock currently stores the
+values supplied via `--from`; values answered at an interactive prompt are not
+recorded yet.
 
 Library callers get the structured form from `Template::diff`, which returns a
 `Vec<FileDiff>` (each with `before`/`after` content and a `status`); `FileDiff::unified`
