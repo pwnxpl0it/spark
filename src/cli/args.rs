@@ -64,6 +64,12 @@ pub struct Cli {
     #[arg(long, conflicts_with = "dry_run")]
     pub diff: bool,
 
+    /// Apply template changes to an existing project: a 3-way merge that keeps
+    /// your local edits, writing conflict markers on a clash. With no template,
+    /// reads `.spark.lock`. Preview first with --diff.
+    #[arg(long, conflicts_with_all = ["dry_run", "diff"])]
+    pub update: bool,
+
     /// Run the template's pre/post hooks (shell commands). Off by default:
     /// without this flag any hooks a template defines are skipped.
     #[arg(long, requires = "template")]
@@ -273,6 +279,15 @@ mod tests {
         assert!(cli.diff);
         assert!(cli.template.is_none());
         assert!(Cli::try_parse_from(["spark", "demo", "--diff", "--dry-run"]).is_err());
+    }
+
+    #[test]
+    fn parses_update_flag_and_conflicts() {
+        let cli = Cli::try_parse_from(["spark", "--update"]).unwrap();
+        assert!(cli.update);
+        assert!(cli.template.is_none());
+        assert!(Cli::try_parse_from(["spark", "demo", "--update", "--diff"]).is_err());
+        assert!(Cli::try_parse_from(["spark", "demo", "--update", "--dry-run"]).is_err());
     }
 
     #[test]

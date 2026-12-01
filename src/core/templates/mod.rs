@@ -6,7 +6,7 @@ use indexmap::IndexMap;
 use promptly::prompt;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
 };
@@ -95,6 +95,126 @@ impl FileDiff {
                 Some(diffy::create_patch(&self.before, &self.after).to_string())
             }
         }
+    }
+}
+
+/// Outcome of applying a template to one existing file. Produced by
+/// [`Template::update`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpdateStatus {
+    /// The file did not exist and would be created.
+    Created,
+    /// An overwrite-mode file whose template change merged cleanly over local edits.
+    Merged,
+    /// Written through its write mode (overwrite with no local edits, or a
+    /// non-overwrite mode re-applied).
+    Updated,
+    /// The 3-way merge could not reconcile template and local changes; the
+    /// content carries conflict markers.
+    Conflict,
+    /// The file already matches what the template would produce.
+    Unchanged,
+    /// A non-filesystem target (`stdout://`, `clipboard://`, …): nothing to update.
+    Skipped,
+}
+
+/// One file's planned update, as computed by [`Template::update`]. Nothing is
+/// written: `content` is what the caller should write for a non-terminal status.
+#[derive(Debug, Clone)]
+pub struct FileUpdate {
+    /// The entry's target, as written in the template after rendering.
+    pub path: String,
+    /// The outcome.
+    pub status: UpdateStatus,
+    /// The content to write (empty for `Unchanged`/`Skipped`). For `Conflict`
+    /// this includes merge conflict markers.
+    pub content: String,
+}
+
+impl Template {
+    /// Plans how applying this template now would change an existing project,
+    /// **without writing anything**. For each file it performs a 3-way merge —
+    /// `baseline` (what the template produced at generation) vs the file on disk
+    /// vs what the template produces now — so the template's own changes are
+    /// applied while local edits are preserved (conflict markers on a clash).
+    /// Non-overwrite write modes are re-applied against the current file, and
+    /// missing files are created. The caller writes each [`FileUpdate`] and can
+    /// then refresh the baseline from a fresh [`Self::render`].
+    pub fn update(
+        &self,
+        context: &Context,
+        baseline: &BTreeMap<String, String>,
+    ) -> crate::Result<Vec<FileUpdate>> {
+        let (rendered, keywords, _options) = self.render_inner(context)?;
+        let sources = self.files.as_deref().unwrap_or_default();
+
+        let mut updates = Vec::with_capacity(rendered.len());
+        for (file, src) in rendered.iter().zip(sources.iter()) {
+            let target = OutputTarget::from_path(&file.path);
+            let Some(path) = target.expanded_path() else {
+                updates.push(FileUpdate {
+                    path: file.path.clone(),
+                    status: UpdateStatus::Skipped,
+                    content: String::new(),
+                });
+                continue;
+            };
+            let mode = src.mode();
+            let theirs = match fs::read_to_string(&path) {
+                Ok(contents) => Some(contents),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                Err(e) => return Err(crate::Error::Io(e)),
+            };
+
+            // What the template produces now for this file: the full rendered
+            // content for overwrite, or the mode re-applied to disk otherwise.
+            let ours = if !mode.reads_existing() {
+                file.content.clone()
+            } else {
+                let anchor = src
+                    .anchor
+                    .as_deref()
+                    .map(|a| Keywords::unescape(&Keywords::replace_keywords(&keywords, a)));
+                let marker = src
+                    .marker
+                    .as_deref()
+                    .map(|m| Keywords::unescape(&Keywords::replace_keywords(&keywords, m)));
+                mode.apply(
+                    theirs.as_deref(),
+                    &file.content,
+                    anchor.as_deref(),
+                    src.position(),
+                    marker.as_deref(),
+                )
+                .map_err(|message| crate::Error::PatchApply {
+                    path: file.path.clone(),
+                    message,
+                })?
+            };
+
+            let (status, content) = match theirs {
+                // Not on disk: the template would create it.
+                None => (UpdateStatus::Created, ours),
+                Some(theirs) if ours == theirs => (UpdateStatus::Unchanged, theirs),
+                // Non-overwrite modes already merge into the existing file by
+                // design, so the re-applied result is the update.
+                Some(_) if mode.reads_existing() => (UpdateStatus::Updated, ours),
+                // Overwrite: 3-way merge so local edits survive the template change.
+                Some(theirs) => {
+                    let base = baseline.get(&file.path).cloned().unwrap_or_default();
+                    match diffy::merge(&base, &theirs, &ours) {
+                        Ok(m) => (UpdateStatus::Merged, m),
+                        Err(m) => (UpdateStatus::Conflict, m),
+                    }
+                }
+            };
+            updates.push(FileUpdate {
+                path: file.path.clone(),
+                status,
+                content,
+            });
+        }
+        Ok(updates)
     }
 }
 
@@ -2446,5 +2566,81 @@ Status: {{{{$.status[0]}}}}
         assert_eq!(diffs.len(), 1);
         assert_eq!(diffs[0].status, DiffStatus::Skipped);
         assert!(diffs[0].unified().is_none());
+    }
+
+    #[test]
+    fn update_merges_template_change_over_local_edit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("f.txt");
+        let p = path.to_string_lossy().into_owned();
+
+        let mut baseline = BTreeMap::new();
+        baseline.insert(p.clone(), "one\ntwo\nthree\n".to_string());
+        // user edited line one; template now changes line three
+        std::fs::write(&path, "ONE\ntwo\nthree\n").unwrap();
+        let template = Template {
+            info: None,
+            options: None,
+            hooks: None,
+            files: Some(vec![File::new(p.clone(), "one\ntwo\nTHREE\n".into())]),
+        };
+
+        let updates = template
+            .update(&Context::new().non_interactive(), &baseline)
+            .unwrap();
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].status, UpdateStatus::Merged);
+        assert!(updates[0].content.contains("ONE"));
+        assert!(updates[0].content.contains("THREE"));
+        assert!(!updates[0].content.contains("<<<<<<<"));
+    }
+
+    #[test]
+    fn update_conflicts_when_both_touch_the_same_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("f.txt");
+        let p = path.to_string_lossy().into_owned();
+
+        let mut baseline = BTreeMap::new();
+        baseline.insert(p.clone(), "hello\n".to_string());
+        std::fs::write(&path, "hello local\n").unwrap();
+        let template = Template {
+            info: None,
+            options: None,
+            hooks: None,
+            files: Some(vec![File::new(p.clone(), "hello template\n".into())]),
+        };
+
+        let updates = template
+            .update(&Context::new().non_interactive(), &baseline)
+            .unwrap();
+        assert_eq!(updates[0].status, UpdateStatus::Conflict);
+        assert!(updates[0].content.contains("<<<<<<<"));
+    }
+
+    #[test]
+    fn update_creates_missing_then_reports_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("new.txt");
+        let p = path.to_string_lossy().into_owned();
+        let template = Template {
+            info: None,
+            options: None,
+            hooks: None,
+            files: Some(vec![File::new(p.clone(), "content\n".into())]),
+        };
+
+        let updates = template
+            .update(&Context::new().non_interactive(), &BTreeMap::new())
+            .unwrap();
+        assert_eq!(updates[0].status, UpdateStatus::Created);
+
+        std::fs::write(&path, "content\n").unwrap();
+        let mut baseline = BTreeMap::new();
+        baseline.insert(p.clone(), "content\n".to_string());
+        let updates = template
+            .update(&Context::new().non_interactive(), &baseline)
+            .unwrap();
+        assert_eq!(updates[0].status, UpdateStatus::Unchanged);
     }
 }

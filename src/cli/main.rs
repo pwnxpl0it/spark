@@ -1,7 +1,10 @@
 use crate::config::*;
 use colored::*;
 use dotenvy::dotenv;
-use spark::{Context, Error, Hooks, Keywords, Lockfile, MissingPolicy, Options, Template, UndoLog};
+use spark::{
+    Baseline, Context, Error, Hooks, Keywords, Lockfile, MissingPolicy, Options, OutputTarget,
+    Template, UndoEntry, UndoLog, UpdateStatus,
+};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -32,10 +35,13 @@ fn run() -> spark::Result<()> {
         parse_from_pairs(pairs, &mut keywords)?;
     }
 
-    // `--diff` is read-only and can run without a template argument (reading the
-    // project's `.spark.lock`), so it is handled before the usual dispatch.
+    // `--diff` and `--update` can run without a template argument (reading the
+    // project's `.spark.lock`), so they are handled before the usual dispatch.
     if args.diff && args.command.is_none() {
         return run_diff(&args, &config, keywords);
+    }
+    if args.update && args.command.is_none() {
+        return run_update(&args, &config, keywords);
     }
 
     match (&args.command, args.template.as_deref()) {
@@ -417,7 +423,7 @@ fn run_template(
         hooks.run_pre()?;
     }
 
-    let (_rendered, undo, project_root) = parsed_template.extract_with_undo(&context)?;
+    let (rendered, undo, project_root) = parsed_template.extract_with_undo(&context)?;
 
     // Record how to reverse this extraction so `spark undo` can roll it back.
     // A failure to write the manifest must not fail the generation itself.
@@ -447,6 +453,16 @@ fn run_template(
             "{}: could not write {}: {}",
             "warning".yellow(),
             spark::LOCKFILE_NAME,
+            e
+        );
+    }
+    // Snapshot what the template produced so `spark --update` can later 3-way
+    // merge template changes while preserving local edits.
+    if let Err(e) = Baseline::new(rendered_baseline(&rendered)).save(Path::new(".")) {
+        eprintln!(
+            "{}: could not write {}: {}",
+            "warning".yellow(),
+            spark::BASELINE_NAME,
             e
         );
     }
@@ -481,11 +497,7 @@ fn collect_answers(pairs: &[String]) -> BTreeMap<String, String> {
 /// writing anything. The template and recorded answers are taken from
 /// `.spark.lock` when absent on the command line, so `spark --diff` works from
 /// inside a generated project. Explicit arguments always win over the lock.
-fn run_diff(
-    args: &Cli,
-    config: &Config,
-    mut keywords: HashMap<String, String>,
-) -> spark::Result<()> {
+fn run_diff(args: &Cli, config: &Config, keywords: HashMap<String, String>) -> spark::Result<()> {
     // Read-only: enter --output-dir when it exists so the lock and relative
     // paths resolve against the project, but never create it.
     if let Some(out) = &args.output_dir {
@@ -496,21 +508,45 @@ fn run_diff(
     }
 
     let lock = Lockfile::load(Path::new("."))?;
+    let (parsed_template, context) = prepare_reuse(args, config, keywords, &lock, "diff")?;
 
+    let diffs = parsed_template.diff(&context)?;
+    print_diff(&diffs);
+    Ok(())
+}
+
+/// Builds a baseline map (rendered target path → content) from rendered files.
+fn rendered_baseline(rendered: &[spark::RenderedFile]) -> BTreeMap<String, String> {
+    rendered
+        .iter()
+        .map(|f| (f.path.clone(), f.content.clone()))
+        .collect()
+}
+
+/// Loads the template, options, and merged values shared by `--diff`/`--update`,
+/// taking the template and recorded answers from `.spark.lock` when not supplied
+/// on the command line. Returns the parsed template and the built context.
+fn prepare_reuse(
+    args: &Cli,
+    config: &Config,
+    mut keywords: HashMap<String, String>,
+    lock: &Option<Lockfile>,
+    action: &str,
+) -> spark::Result<(Template, Context)> {
     let template = args
         .template
         .clone()
         .or_else(|| lock.as_ref().map(|l| l.template.clone()))
         .ok_or_else(|| {
             Error::Custom(format!(
-                "no template given and no {} here; run `spark <template> --diff` or from a generated project",
-                spark::LOCKFILE_NAME
+                "no template given and no {} here; run `spark <template> --{}` or from a generated project",
+                spark::LOCKFILE_NAME, action
             ))
         })?;
 
     // Recorded answers sit below the command line: apply them first, then
     // re-apply `--from` so an explicitly supplied value always wins.
-    if let Some(lock) = &lock {
+    if let Some(lock) = lock {
         for (key, value) in &lock.answers {
             keywords.insert(Keywords::from(key, None), value.clone());
         }
@@ -542,9 +578,139 @@ fn run_diff(
     if args.strict {
         context = context.on_missing(MissingPolicy::Error);
     }
+    Ok((parsed_template, context))
+}
 
-    let diffs = parsed_template.diff(&context)?;
-    print_diff(&diffs);
+/// Applies template changes to an existing project with a 3-way merge that
+/// preserves local edits, writing conflict markers on a clash. The template and
+/// recorded answers come from `.spark.lock` when absent on the command line, and
+/// `.spark.base.json` provides the merge base. Records an undo manifest and
+/// refreshes the baseline afterwards.
+fn run_update(args: &Cli, config: &Config, keywords: HashMap<String, String>) -> spark::Result<()> {
+    if let Some(out) = &args.output_dir {
+        if out.is_dir() {
+            std::env::set_current_dir(out)
+                .map_err(|e| Error::Custom(format!("cannot enter '{}': {}", out.display(), e)))?;
+        }
+    }
+
+    let lock = Lockfile::load(Path::new("."))?;
+    let baseline = Baseline::load(Path::new("."))?.unwrap_or_default();
+    let (parsed_template, context) = prepare_reuse(args, config, keywords, &lock, "update")?;
+
+    let updates = parsed_template.update(&context, &baseline.files)?;
+
+    let manifest = config.undo_manifest_path();
+    let mut undo = UndoLog::new();
+    let (mut created, mut merged, mut updated, mut conflicted, mut unchanged) = (0, 0, 0, 0, 0);
+    let mut conflicts: Vec<String> = Vec::new();
+
+    for update in &updates {
+        match update.status {
+            UpdateStatus::Skipped => continue,
+            UpdateStatus::Unchanged => {
+                unchanged += 1;
+                continue;
+            }
+            _ => {}
+        }
+
+        let target = OutputTarget::from_path(&update.path);
+        let Some(path) = target.expanded_path() else {
+            continue;
+        };
+        // Snapshot the prior content so `spark undo` can reverse this update.
+        let previous = fs::read_to_string(&path).ok();
+        let abs = if path.is_absolute() {
+            path.clone()
+        } else {
+            std::env::current_dir()
+                .map(|cwd| cwd.join(&path))
+                .unwrap_or_else(|_| path.clone())
+        };
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent).map_err(|e| Error::OutputWrite {
+                    path: update.path.clone(),
+                    message: e.to_string(),
+                })?;
+            }
+        }
+        fs::write(&path, &update.content).map_err(|e| Error::OutputWrite {
+            path: update.path.clone(),
+            message: e.to_string(),
+        })?;
+        undo.push(UndoEntry::new(abs, previous));
+
+        match update.status {
+            UpdateStatus::Created => {
+                created += 1;
+                println!("{} {}", "created:".green().bold(), update.path.bold());
+            }
+            UpdateStatus::Merged => {
+                merged += 1;
+                println!("{} {}", "merged:".cyan().bold(), update.path.bold());
+            }
+            UpdateStatus::Updated => {
+                updated += 1;
+                println!("{} {}", "updated:".blue().bold(), update.path.bold());
+            }
+            UpdateStatus::Conflict => {
+                conflicted += 1;
+                conflicts.push(update.path.clone());
+                println!("{} {}", "conflict:".red().bold(), update.path.bold());
+            }
+            UpdateStatus::Unchanged | UpdateStatus::Skipped => {}
+        }
+    }
+
+    if !undo.is_empty() {
+        match undo.save(&manifest) {
+            Ok(()) => eprintln!(
+                "{}: run {} to revert this",
+                "undo".blue(),
+                "spark undo".bold().green()
+            ),
+            Err(e) => eprintln!(
+                "{}: could not record undo information: {}",
+                "warning".yellow(),
+                e
+            ),
+        }
+    }
+
+    // Refresh the baseline to the template's current output, so a later update
+    // merges from this version rather than the original one.
+    let rendered = parsed_template.render(&context)?;
+    if let Err(e) = Baseline::new(rendered_baseline(&rendered)).save(Path::new(".")) {
+        eprintln!(
+            "{}: could not refresh {}: {}",
+            "warning".yellow(),
+            spark::BASELINE_NAME,
+            e
+        );
+    }
+
+    if created + merged + updated + conflicted == 0 {
+        eprintln!("{}: already up to date", "update".blue());
+    } else {
+        eprintln!(
+            "\n{}: {} merged, {} updated, {} created, {} conflict(s), {} up to date",
+            "update".blue(),
+            merged,
+            updated,
+            created,
+            conflicted,
+            unchanged
+        );
+        if !conflicts.is_empty() {
+            eprintln!(
+                "{}: resolve conflict markers in:\n  {}",
+                "conflict".red().bold(),
+                conflicts.join("\n  ")
+            );
+        }
+    }
     Ok(())
 }
 
