@@ -29,6 +29,7 @@ These apply when generating from a template.
 | `-o, --output-dir <DIR>` | Generate into `DIR` (created if needed). |
 | `-n, --dry-run` | Show what would be produced; write nothing. |
 | `--diff` | Show how the template's output differs from files already on disk; write nothing. |
+| `--update` | Apply template changes to an existing project with a 3-way merge that keeps local edits. |
 | `-f, --force` | Overwrite existing files without asking. |
 | `--from <K=V,...>` | Supply placeholder values. Repeatable. |
 | `--json <FILE>` | Load JSON data for `{{$.…}}` lookups. |
@@ -100,6 +101,33 @@ without retyping anything. Explicitly passed values (`--from`, `--json`,
 environment, config) override the recorded ones. The lock currently stores the
 values supplied via `--from`; values answered at an interactive prompt are not
 recorded yet.
+
+Generation also writes a `.spark.base.json` snapshot of exactly what the
+template produced — the common ancestor used by `spark --update`.
+
+## Updating a project
+
+When a template improves, `spark --update` applies the change to an already
+generated project **without discarding your local edits**. For each file it runs
+a 3-way merge of three versions — the baseline (`.spark.base.json`), the file on
+disk, and what the template produces now:
+
+```sh
+spark --update          # from a generated project: reads .spark.lock + .spark.base.json
+spark svc --update --from "PROJECTNAME=api"
+```
+
+- A file only the template changed is updated; a file only you changed keeps your
+  edit; a file both changed merges when the edits don't overlap.
+- When they do overlap, the file is written with **conflict markers**
+  (`<<<<<<< ours` … `>>>>>>> theirs`, your version first) and reported so you can
+  resolve it.
+- Missing files are created; non-overwrite write modes (`append`, `patch`, …) are
+  re-applied against the current file.
+
+Preview first with `spark --diff`. Every update records an undo manifest, so
+`spark undo` reverses it, and refreshes the baseline to the template's new output
+so the next update merges from there.
 
 Library callers get the structured form from `Template::diff`, which returns a
 `Vec<FileDiff>` (each with `before`/`after` content and a `status`); `FileDiff::unified`
