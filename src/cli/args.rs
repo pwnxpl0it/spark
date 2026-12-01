@@ -59,9 +59,9 @@ pub struct Cli {
     pub dry_run: bool,
 
     /// Show how the template's output differs from the files already on disk,
-    /// without writing anything. A drift check: values are supplied as for
-    /// generation (--from, --json, env, config).
-    #[arg(long, requires = "template", conflicts_with = "dry_run")]
+    /// without writing anything. A drift check. With no template, reads the
+    /// project's `.spark.lock` for the template and recorded values.
+    #[arg(long, conflicts_with = "dry_run")]
     pub diff: bool,
 
     /// Run the template's pre/post hooks (shell commands). Off by default:
@@ -268,8 +268,11 @@ mod tests {
         let cli = Cli::try_parse_from(["spark", "demo", "--diff"]).unwrap();
         assert!(cli.diff);
         assert!(!cli.dry_run);
+        // Works without a template too: it reads `.spark.lock`.
+        let cli = Cli::try_parse_from(["spark", "--diff"]).unwrap();
+        assert!(cli.diff);
+        assert!(cli.template.is_none());
         assert!(Cli::try_parse_from(["spark", "demo", "--diff", "--dry-run"]).is_err());
-        assert!(Cli::try_parse_from(["spark", "--diff"]).is_err());
     }
 
     #[test]

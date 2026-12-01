@@ -1,8 +1,8 @@
 use crate::config::*;
 use colored::*;
 use dotenvy::dotenv;
-use spark::{Context, Error, Hooks, Keywords, MissingPolicy, Options, Template, UndoLog};
-use std::collections::HashMap;
+use spark::{Context, Error, Hooks, Keywords, Lockfile, MissingPolicy, Options, Template, UndoLog};
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -30,6 +30,12 @@ fn run() -> spark::Result<()> {
 
     for pairs in &args.keywords {
         parse_from_pairs(pairs, &mut keywords)?;
+    }
+
+    // `--diff` is read-only and can run without a template argument (reading the
+    // project's `.spark.lock`), so it is handled before the usual dispatch.
+    if args.diff && args.command.is_none() {
+        return run_diff(&args, &config, keywords);
     }
 
     match (&args.command, args.template.as_deref()) {
@@ -365,21 +371,6 @@ fn run_template(
     // `--run-hooks` a template's hooks are never executed.
     let hooks = parsed_template.hooks.clone();
 
-    if args.diff {
-        // Read-only drift check. Enter --output-dir when it exists so relative
-        // paths resolve against the generated project, but never create it.
-        if let Some(out) = &args.output_dir {
-            if out.is_dir() {
-                std::env::set_current_dir(out).map_err(|e| {
-                    Error::Custom(format!("cannot enter '{}': {}", out.display(), e))
-                })?;
-            }
-        }
-        let diffs = parsed_template.diff(&context)?;
-        print_diff(&diffs);
-        return Ok(());
-    }
-
     if args.dry_run {
         let rendered = parsed_template.render(&context)?;
         print_dry_run(
@@ -445,6 +436,21 @@ fn run_template(
         }
     }
 
+    // Record how this project was generated so `spark --diff` can re-render it
+    // later without re-supplying the template and values. Written in the current
+    // directory — the anchor every relative `[[files]]` path (often
+    // `{{$PROJECTNAME}}/…`) is resolved against — so a later diff run from the
+    // same place lines up. A failure here must not fail the generation.
+    let lock = Lockfile::new(template, collect_answers(&args.keywords));
+    if let Err(e) = lock.save(Path::new(".")) {
+        eprintln!(
+            "{}: could not write {}: {}",
+            "warning".yellow(),
+            spark::LOCKFILE_NAME,
+            e
+        );
+    }
+
     // Post hooks run after the files (and the undo manifest) are in place,
     // inside the generated project root when the template defines one (so
     // `cargo build`, `npm install`, … run in the project), falling back to the
@@ -456,6 +462,89 @@ fn run_template(
             .filter(|p| p.is_dir());
         hooks.run_post(post_dir)?;
     }
+    Ok(())
+}
+
+/// Parses the `--from` arguments into a plain `KEY=VALUE` map for the lock file.
+/// These already parsed cleanly during setup, so parse errors are ignored here.
+fn collect_answers(pairs: &[String]) -> BTreeMap<String, String> {
+    let mut map: HashMap<String, String> = HashMap::new();
+    for p in pairs {
+        let _ = parse_from_pairs(p, &mut map);
+    }
+    map.into_iter()
+        .map(|(k, v)| (Keywords::strip(&k), v))
+        .collect()
+}
+
+/// Shows how a template's output differs from files already on disk, without
+/// writing anything. The template and recorded answers are taken from
+/// `.spark.lock` when absent on the command line, so `spark --diff` works from
+/// inside a generated project. Explicit arguments always win over the lock.
+fn run_diff(
+    args: &Cli,
+    config: &Config,
+    mut keywords: HashMap<String, String>,
+) -> spark::Result<()> {
+    // Read-only: enter --output-dir when it exists so the lock and relative
+    // paths resolve against the project, but never create it.
+    if let Some(out) = &args.output_dir {
+        if out.is_dir() {
+            std::env::set_current_dir(out)
+                .map_err(|e| Error::Custom(format!("cannot enter '{}': {}", out.display(), e)))?;
+        }
+    }
+
+    let lock = Lockfile::load(Path::new("."))?;
+
+    let template = args
+        .template
+        .clone()
+        .or_else(|| lock.as_ref().map(|l| l.template.clone()))
+        .ok_or_else(|| {
+            Error::Custom(format!(
+                "no template given and no {} here; run `spark <template> --diff` or from a generated project",
+                spark::LOCKFILE_NAME
+            ))
+        })?;
+
+    // Recorded answers sit below the command line: apply them first, then
+    // re-apply `--from` so an explicitly supplied value always wins.
+    if let Some(lock) = &lock {
+        for (key, value) in &lock.answers {
+            keywords.insert(Keywords::from(key, None), value.clone());
+        }
+        for pairs in &args.keywords {
+            parse_from_pairs(pairs, &mut keywords)?;
+        }
+    }
+
+    let template_path = resolve_template_path(config, &template)?;
+    let mut parsed_template = Template::from_file(&template_path)
+        .map_err(|e| Error::Custom(format!("{}: {}", template_path.display(), e)))?;
+
+    let mut options = parsed_template.dump_options().unwrap_or_default();
+    if let Some(json_path) = &args.json {
+        let json_file = fs::read_to_string(json_path)
+            .map_err(|e| Error::Custom(format!("{}: {}", json_path.display(), e)))?;
+        let json_data = serde_json::from_str(&json_file)
+            .map_err(|e| Error::Custom(format!("{}: {}", json_path.display(), e)))?;
+        options.set_json(json_data);
+    }
+    if args.no_liquid {
+        options.use_liquid = Some(false);
+    } else if args.liquid {
+        options.use_liquid = Some(true);
+    }
+    parsed_template.set_options(options);
+
+    let mut context = Context::from(keywords).allow_outside(args.allow_outside);
+    if args.strict {
+        context = context.on_missing(MissingPolicy::Error);
+    }
+
+    let diffs = parsed_template.diff(&context)?;
+    print_diff(&diffs);
     Ok(())
 }
 
