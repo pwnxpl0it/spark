@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "navy";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-521a00ce.js";
+            window.path_to_searchindex_js = "searchindex-872e3e2f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-91c3c7e1.js"></script>
@@ -434,11 +434,29 @@ function.</p>
 <tr><td><code>DD</code></td><td>Day.</td><td><code>24</code></td></tr>
 <tr><td><code>NOW</code></td><td>Local date and time.</td><td><code>2026-02-23 22:22:38.151 +00:00</code></td></tr>
 <tr><td><code>NOW_UTC</code></td><td>Date and time in UTC.</td><td><code>2026-02-23 22:21:17.897 UTC</code></td></tr>
+<tr><td><code>SPARK_COMMAND</code></td><td>The exact invocation, rebuilt as a copy-pasteable command.</td><td><code>spark service --from 'PROJECTNAME=billing'</code></td></tr>
 </tbody>
 </table>
 </div>
 <p><code>PROJECTNAME</code> is special: it is resolved the first time any file, path, or
 <code>project_root</code> references it, and the answer is reused for the whole run.</p>
+<p><code>SPARK_COMMAND</code> lets a generated project record how it was made — drop it in the
+README so starting a sibling project later is a copy-paste, not a dig through
+shell history:</p>
+<pre><code class="language-toml">[[files]]
+path = "{{$PROJECTNAME}}/README.md"
+content = """
+# {{$PROJECTNAME}}
+
+Scaffolded with:
+
+    {{$SPARK_COMMAND}}
+"""
+</code></pre>
+<p>The program name is normalized to <code>spark</code> and every argument is shell-quoted, so
+the line runs as-is. Because it is a built-in, an environment variable, config
+keyword, or <code>--from</code> of the same name overrides it. The value reflects the
+current process, so library embedders see their own command line.</p>
 <h2 id="functions"><a class="header" href="#functions">Functions</a></h2>
 <p>A function runs when you write <code>{{$NAME:FUNCTION}}</code>.</p>
 <div class="table-wrapper">
