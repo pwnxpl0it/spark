@@ -19,9 +19,31 @@ These are always available unless you override them:
 | `DD` | Day. | `24` |
 | `NOW` | Local date and time. | `2026-02-23 22:22:38.151 +00:00` |
 | `NOW_UTC` | Date and time in UTC. | `2026-02-23 22:21:17.897 UTC` |
+| `SPARK_COMMAND` | The exact invocation, rebuilt as a copy-pasteable command. | `spark service --from 'PROJECTNAME=billing'` |
 
 `PROJECTNAME` is special: it is resolved the first time any file, path, or
 `project_root` references it, and the answer is reused for the whole run.
+
+`SPARK_COMMAND` lets a generated project record how it was made — drop it in the
+README so starting a sibling project later is a copy-paste, not a dig through
+shell history:
+
+```toml
+[[files]]
+path = "{{$PROJECTNAME}}/README.md"
+content = """
+# {{$PROJECTNAME}}
+
+Scaffolded with:
+
+    {{$SPARK_COMMAND}}
+"""
+```
+
+The program name is normalized to `spark` and every argument is shell-quoted, so
+the line runs as-is. Because it is a built-in, an environment variable, config
+keyword, or `--from` of the same name overrides it. The value reflects the
+current process, so library embedders see their own command line.
 
 ## Functions
 

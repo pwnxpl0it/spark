@@ -45,11 +45,53 @@ impl Keywords {
         keywords.insert(Self::from("MM", None), Local::now().month().to_string());
         keywords.insert(Self::from("DD", None), Local::now().day().to_string());
 
+        // The exact invocation, rebuilt as a copy-pasteable shell command, so a
+        // generated file can record how it was produced. Inserted before the
+        // environment pass, so an env var, config keyword, or `--from` of the
+        // same name overrides it.
+        keywords.insert(
+            Self::from("SPARK_COMMAND", None),
+            Self::command_line(env::args()),
+        );
+
         for (key, value) in env::vars() {
             keywords.insert(Self::from(&key, None), value);
         }
 
         keywords
+    }
+
+    /// Shell-quotes a single argument so a rebuilt command line round-trips.
+    /// Arguments made only of safe characters are left bare; anything else is
+    /// wrapped in single quotes, with embedded single quotes escaped.
+    fn shell_quote(arg: &str) -> String {
+        const SAFE: &str = "-_./=:@,+%";
+        if !arg.is_empty()
+            && arg
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || SAFE.contains(c))
+        {
+            arg.to_string()
+        } else {
+            format!("'{}'", arg.replace('\'', r"'\''"))
+        }
+    }
+
+    /// Rebuilds a process invocation as a copy-pasteable shell command: the
+    /// program is reduced to its file name (e.g. `spark`) and every argument is
+    /// shell-quoted via [`Self::shell_quote`].
+    fn command_line<I: IntoIterator<Item = String>>(args: I) -> String {
+        let mut parts = args.into_iter();
+        let mut out = Vec::new();
+        if let Some(prog) = parts.next() {
+            let name = std::path::Path::new(&prog)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(prog.as_str());
+            out.push(Self::shell_quote(name));
+        }
+        out.extend(parts.map(|a| Self::shell_quote(&a)));
+        out.join(" ")
     }
 
     /// Compiled `{{$...}}` matcher, built once per process.
@@ -129,6 +171,43 @@ mod tests {
         if std::env::var("HOME").is_ok() || std::env::var("USERPROFILE").is_ok() {
             assert!(keywords.contains_key("{{$HOME}}"));
         }
+    }
+
+    #[test]
+    fn init_includes_spark_command() {
+        let keywords = Keywords::init();
+        assert!(keywords.contains_key("{{$SPARK_COMMAND}}"));
+    }
+
+    #[test]
+    fn command_line_normalizes_program_and_quotes_args() {
+        let args = vec![
+            "/home/me/.cargo/bin/spark".to_string(),
+            "service.toml".to_string(),
+            "--from".to_string(),
+            "PROJECTNAME=billing-api,AUTHOR=Mohamed Tarek".to_string(),
+        ];
+        assert_eq!(
+            Keywords::command_line(args),
+            "spark service.toml --from 'PROJECTNAME=billing-api,AUTHOR=Mohamed Tarek'"
+        );
+    }
+
+    #[test]
+    fn command_line_leaves_simple_args_bare() {
+        let args = vec![
+            "spark".to_string(),
+            "mytemplate".to_string(),
+            "-o".to_string(),
+            "out".to_string(),
+        ];
+        assert_eq!(Keywords::command_line(args), "spark mytemplate -o out");
+    }
+
+    #[test]
+    fn command_line_escapes_embedded_single_quotes() {
+        let args = vec!["spark".to_string(), "it's here".to_string()];
+        assert_eq!(Keywords::command_line(args), r"spark 'it'\''s here'");
     }
 
     #[test]
