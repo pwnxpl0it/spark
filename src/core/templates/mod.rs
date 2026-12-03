@@ -145,6 +145,22 @@ impl Template {
         context: &Context,
         baseline: &BTreeMap<String, String>,
     ) -> crate::Result<Vec<FileUpdate>> {
+        self.update_with_keywords(context, baseline)
+            .map(|(updates, _rendered, _keywords)| updates)
+    }
+
+    /// Like [`Template::update`], but also returns the template's freshly rendered
+    /// files (the new baseline) and the fully-resolved keyword map — including any
+    /// value entered at an interactive `:read` prompt the updated template now
+    /// requires — both from the **same** render. This lets the caller refresh the
+    /// baseline and record the new answers in the lock without rendering a second
+    /// time, which would prompt the user again.
+    #[allow(clippy::type_complexity)]
+    pub fn update_with_keywords(
+        &self,
+        context: &Context,
+        baseline: &BTreeMap<String, String>,
+    ) -> crate::Result<(Vec<FileUpdate>, Vec<RenderedFile>, HashMap<String, String>)> {
         let (rendered, keywords, _options) = self.render_inner(context)?;
         let sources = self.files.as_deref().unwrap_or_default();
 
@@ -214,7 +230,7 @@ impl Template {
                 content,
             });
         }
-        Ok(updates)
+        Ok((updates, rendered, keywords))
     }
 }
 
@@ -914,6 +930,24 @@ impl Template {
     ) -> crate::Result<(Vec<RenderedFile>, UndoLog, Option<String>)> {
         let (rendered, _keywords, undo, project_root) = self.extract_inner(context)?;
         Ok((rendered, undo, project_root))
+    }
+
+    /// Like [`Template::extract_with_undo`], but also returns the fully-resolved
+    /// keyword map — including values entered at interactive `:read` prompts and
+    /// the resolved `{{$PROJECTNAME}}`. This lets a caller record exactly what
+    /// was answered (for example into a lock file) from the **same** render,
+    /// rather than rendering a second time, which would prompt the user again.
+    #[allow(clippy::type_complexity)]
+    pub fn extract_with_undo_and_keywords(
+        &self,
+        context: &Context,
+    ) -> crate::Result<(
+        Vec<RenderedFile>,
+        HashMap<String, String>,
+        UndoLog,
+        Option<String>,
+    )> {
+        self.extract_inner(context)
     }
 
     /// Legacy extraction method for backwards compatibility with tests and
@@ -2616,6 +2650,45 @@ Status: {{{{$.status[0]}}}}
             .unwrap();
         assert_eq!(updates[0].status, UpdateStatus::Conflict);
         assert!(updates[0].content.contains("<<<<<<<"));
+    }
+
+    #[test]
+    fn update_with_keywords_returns_render_and_resolved_values() {
+        // A value the updated template needs is supplied through the context
+        // (standing in for a `:read` answer); `update_with_keywords` must surface
+        // it in the resolved map and hand back the freshly rendered baseline, so
+        // the CLI can persist the answer and refresh the baseline without a second
+        // render.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("LICENSE.txt");
+        let p = path.to_string_lossy().into_owned();
+        let template = Template {
+            info: None,
+            options: None,
+            hooks: None,
+            files: Some(vec![File::new(
+                p.clone(),
+                "SPDX: {{$LICENSE:read}}\n".into(),
+            )]),
+        };
+        let ctx = Context::new().with_var("LICENSE", "MIT").non_interactive();
+
+        let (updates, rendered, resolved) = template
+            .update_with_keywords(&ctx, &BTreeMap::new())
+            .unwrap();
+
+        assert_eq!(updates[0].status, UpdateStatus::Created);
+        assert_eq!(updates[0].content, "SPDX: MIT\n");
+        assert_eq!(rendered[0].content, "SPDX: MIT\n");
+        assert_eq!(
+            resolved.get("{{$LICENSE}}").map(String::as_str),
+            Some("MIT")
+        );
+        // Plain `update` stays a thin wrapper returning only the updates.
+        assert_eq!(
+            template.update(&ctx, &BTreeMap::new()).unwrap()[0].status,
+            UpdateStatus::Created
+        );
     }
 
     #[test]

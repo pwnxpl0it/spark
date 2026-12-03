@@ -9,8 +9,8 @@ pub const LOCKFILE_NAME: &str = ".spark.lock";
 pub const BASELINE_NAME: &str = ".spark.base.json";
 
 /// Records how a project was generated so it can be re-rendered later without
-/// re-supplying the template and its values — the basis for `spark --diff`
-/// (and, in future, an update command).
+/// re-supplying the template and its values — the basis for `spark --diff` and
+/// `spark --update`.
 ///
 /// Written at the project root on generation and read from the current
 /// directory on reuse. Scalar fields are declared before `answers` so the
@@ -22,7 +22,8 @@ pub struct Lockfile {
     /// The spark version that wrote this lock.
     #[serde(default)]
     pub spark_version: String,
-    /// The values supplied for this generation (the `--from` answers).
+    /// The values the user supplied for this generation: `--from` pairs, answers
+    /// entered at interactive `:read` prompts, and the resolved project name.
     #[serde(default)]
     pub answers: BTreeMap<String, String>,
 }

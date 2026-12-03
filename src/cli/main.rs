@@ -5,7 +5,7 @@ use spark::{
     Baseline, Context, Error, Hooks, Keywords, Lockfile, MissingPolicy, Options, OutputTarget,
     Template, UndoEntry, UndoLog, UpdateStatus,
 };
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -367,6 +367,12 @@ fn run_template(
 
     parsed_template.set_options(options);
 
+    // Capture the keywords known before rendering. Anything that appears only
+    // after rendering was supplied during this run — chiefly values entered at
+    // an interactive `:read` prompt — which lets the lock record those answers
+    // (see `collect_answers`).
+    let before_render: HashSet<String> = keywords.keys().cloned().collect();
+
     let mut context = Context::from(keywords)
         .force(args.force)
         .allow_outside(args.allow_outside);
@@ -423,7 +429,8 @@ fn run_template(
         hooks.run_pre()?;
     }
 
-    let (rendered, undo, project_root) = parsed_template.extract_with_undo(&context)?;
+    let (rendered, resolved_keywords, undo, project_root) =
+        parsed_template.extract_with_undo_and_keywords(&context)?;
 
     // Record how to reverse this extraction so `spark undo` can roll it back.
     // A failure to write the manifest must not fail the generation itself.
@@ -447,7 +454,10 @@ fn run_template(
     // directory — the anchor every relative `[[files]]` path (often
     // `{{$PROJECTNAME}}/…`) is resolved against — so a later diff run from the
     // same place lines up. A failure here must not fail the generation.
-    let lock = Lockfile::new(template, collect_answers(&args.keywords));
+    let lock = Lockfile::new(
+        template,
+        collect_answers(&args.keywords, &before_render, &resolved_keywords),
+    );
     if let Err(e) = lock.save(Path::new(".")) {
         eprintln!(
             "{}: could not write {}: {}",
@@ -481,16 +491,62 @@ fn run_template(
     Ok(())
 }
 
-/// Parses the `--from` arguments into a plain `KEY=VALUE` map for the lock file.
-/// These already parsed cleanly during setup, so parse errors are ignored here.
-fn collect_answers(pairs: &[String]) -> BTreeMap<String, String> {
-    let mut map: HashMap<String, String> = HashMap::new();
-    for p in pairs {
-        let _ = parse_from_pairs(p, &mut map);
+/// Builds the answers recorded in the lock: every value the user supplied for
+/// this generation, so a later `spark --diff`/`--update` reproduces it without
+/// re-typing or re-prompting.
+///
+/// Two sources are merged:
+///
+/// * Interactive answers — values entered at a `:read` prompt. These are
+///   recovered by diffing the fully-resolved keyword map (`resolved`) against
+///   the keywords known before rendering (`before`): a genuine prompt answer is
+///   a key that only exists after rendering. Excluded are JSON-path lookups
+///   (`{{$.…}}`, reproducible from `--json`), the `{{$NAME:read}}` dual-form
+///   duplicate (the plain `{{$NAME}}` carries the same value), and the
+///   template's own `INFO_*`/`OPTIONS_*` metadata. Env/config/builtin values
+///   are already in `before`, so they never appear here.
+/// * `--from` pairs — always recorded, and they win over anything above.
+///
+/// A non-empty `{{$PROJECTNAME}}` is always pinned (it determines every relative
+/// path, so a later diff must resolve it the same way regardless of its source).
+fn collect_answers(
+    pairs: &[String],
+    before: &HashSet<String>,
+    resolved: &HashMap<String, String>,
+) -> BTreeMap<String, String> {
+    let mut answers: BTreeMap<String, String> = BTreeMap::new();
+
+    for (key, value) in resolved {
+        if before.contains(key) {
+            continue;
+        }
+        let name = Keywords::strip(key);
+        if name.contains(':') || name.contains('.') {
+            continue;
+        }
+        if name.starts_with("INFO_") || name.starts_with("OPTIONS_") {
+            continue;
+        }
+        answers.insert(name, value.clone());
     }
-    map.into_iter()
-        .map(|(k, v)| (Keywords::strip(&k), v))
-        .collect()
+
+    if let Some(project) = resolved.get("{{$PROJECTNAME}}") {
+        if !project.is_empty() {
+            answers.insert("PROJECTNAME".to_string(), project.clone());
+        }
+    }
+
+    // `--from` values already parsed cleanly during setup, so parse errors are
+    // ignored here. They are applied last so an explicit value always wins.
+    let mut from: HashMap<String, String> = HashMap::new();
+    for p in pairs {
+        let _ = parse_from_pairs(p, &mut from);
+    }
+    for (k, v) in from {
+        answers.insert(Keywords::strip(&k), v);
+    }
+
+    answers
 }
 
 /// Shows how a template's output differs from files already on disk, without
@@ -508,7 +564,7 @@ fn run_diff(args: &Cli, config: &Config, keywords: HashMap<String, String>) -> s
     }
 
     let lock = Lockfile::load(Path::new("."))?;
-    let (parsed_template, context) = prepare_reuse(args, config, keywords, &lock, "diff")?;
+    let (parsed_template, context, _before) = prepare_reuse(args, config, keywords, &lock, "diff")?;
 
     let diffs = parsed_template.diff(&context)?;
     print_diff(&diffs);
@@ -532,7 +588,7 @@ fn prepare_reuse(
     mut keywords: HashMap<String, String>,
     lock: &Option<Lockfile>,
     action: &str,
-) -> spark::Result<(Template, Context)> {
+) -> spark::Result<(Template, Context, HashSet<String>)> {
     let template = args
         .template
         .clone()
@@ -574,11 +630,15 @@ fn prepare_reuse(
     }
     parsed_template.set_options(options);
 
+    // Keys known before rendering, so a caller can single out the values entered
+    // at a prompt during this run (the keys that appear only after rendering).
+    let before: HashSet<String> = keywords.keys().cloned().collect();
+
     let mut context = Context::from(keywords).allow_outside(args.allow_outside);
     if args.strict {
         context = context.on_missing(MissingPolicy::Error);
     }
-    Ok((parsed_template, context))
+    Ok((parsed_template, context, before))
 }
 
 /// Applies template changes to an existing project with a 3-way merge that
@@ -596,9 +656,15 @@ fn run_update(args: &Cli, config: &Config, keywords: HashMap<String, String>) ->
 
     let lock = Lockfile::load(Path::new("."))?;
     let baseline = Baseline::load(Path::new("."))?.unwrap_or_default();
-    let (parsed_template, context) = prepare_reuse(args, config, keywords, &lock, "update")?;
+    let (parsed_template, context, before) =
+        prepare_reuse(args, config, keywords, &lock, "update")?;
 
-    let updates = parsed_template.update(&context, &baseline.files)?;
+    // `update_with_keywords` renders once, returning the fresh output (the new
+    // baseline) and the resolved keywords (including any value answered at a
+    // prompt the updated template now requires), so we neither render again nor
+    // lose those answers.
+    let (updates, rendered, resolved) =
+        parsed_template.update_with_keywords(&context, &baseline.files)?;
 
     let manifest = config.undo_manifest_path();
     let mut undo = UndoLog::new();
@@ -679,14 +745,33 @@ fn run_update(args: &Cli, config: &Config, keywords: HashMap<String, String>) ->
         }
     }
 
-    // Refresh the baseline to the template's current output, so a later update
-    // merges from this version rather than the original one.
-    let rendered = parsed_template.render(&context)?;
+    // Refresh the baseline to the template's current output (already rendered by
+    // `update_with_keywords`, so we don't render again and re-prompt), so a later
+    // update merges from this version rather than the original one.
     if let Err(e) = Baseline::new(rendered_baseline(&rendered)).save(Path::new(".")) {
         eprintln!(
             "{}: could not refresh {}: {}",
             "warning".yellow(),
             spark::BASELINE_NAME,
+            e
+        );
+    }
+
+    // Record any value answered at a prompt during this update — a new `:read`
+    // the updated template introduced — back into the lock, alongside the answers
+    // it already held, so the next run does not ask for it again.
+    let mut answers = lock.as_ref().map(|l| l.answers.clone()).unwrap_or_default();
+    answers.extend(collect_answers(&args.keywords, &before, &resolved));
+    let template_name = args
+        .template
+        .clone()
+        .or_else(|| lock.as_ref().map(|l| l.template.clone()))
+        .unwrap_or_default();
+    if let Err(e) = Lockfile::new(template_name, answers).save(Path::new(".")) {
+        eprintln!(
+            "{}: could not refresh {}: {}",
+            "warning".yellow(),
+            spark::LOCKFILE_NAME,
             e
         );
     }
@@ -920,6 +1005,62 @@ mod tests {
         assert!(parse_from_pairs("novalue", &mut k).is_err());
         assert!(parse_from_pairs("=x", &mut k).is_err());
         assert!(k.is_empty());
+    }
+
+    fn set(items: &[&str]) -> HashSet<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn map(items: &[(&str, &str)]) -> HashMap<String, String> {
+        items
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn collect_answers_records_interactive_prompt_values() {
+        // `{{$LICENSE}}` was typed at a `:read` prompt (new key after render, in
+        // both its dual forms); `{{$AUTHOR}}` came from the environment (already
+        // known before render). Only the prompt answer is recorded.
+        let before = set(&["{{$AUTHOR}}", "{{$HOME}}"]);
+        let resolved = map(&[
+            ("{{$AUTHOR}}", "alice"),
+            ("{{$HOME}}", "/home/alice"),
+            ("{{$LICENSE:read}}", "MIT"),
+            ("{{$LICENSE}}", "MIT"),
+        ]);
+        let answers = collect_answers(&[], &before, &resolved);
+        assert_eq!(answers.get("LICENSE").map(String::as_str), Some("MIT"));
+        assert!(!answers.contains_key("AUTHOR"));
+        assert!(!answers.contains_key("LICENSE:read"));
+    }
+
+    #[test]
+    fn collect_answers_pins_project_name_and_excludes_json_and_metadata() {
+        let before = set(&["{{$PROJECTNAME}}"]); // seeded empty by Keywords::init
+        let resolved = map(&[
+            ("{{$PROJECTNAME}}", "billing"),
+            ("{{$.user.name}}", "from-json"),
+            ("{{$INFO_NAME}}", "service"),
+            ("{{$OPTIONS_GIT}}", "true"),
+        ]);
+        let answers = collect_answers(&[], &before, &resolved);
+        assert_eq!(
+            answers.get("PROJECTNAME").map(String::as_str),
+            Some("billing")
+        );
+        assert!(!answers.contains_key(".user.name"));
+        assert!(!answers.contains_key("INFO_NAME"));
+        assert!(!answers.contains_key("OPTIONS_GIT"));
+    }
+
+    #[test]
+    fn collect_answers_from_pairs_win_over_recovered() {
+        let before = set(&[]);
+        let resolved = map(&[("{{$NAME}}", "prompted")]);
+        let answers = collect_answers(&["NAME=explicit".to_string()], &before, &resolved);
+        assert_eq!(answers.get("NAME").map(String::as_str), Some("explicit"));
     }
 
     #[test]

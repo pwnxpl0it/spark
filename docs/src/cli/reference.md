@@ -98,9 +98,13 @@ PROJECTNAME = "billing"
 So `spark --diff` with no template re-renders using the recorded template and
 answers — run it from where you generated the project and you see its drift
 without retyping anything. Explicitly passed values (`--from`, `--json`,
-environment, config) override the recorded ones. The lock currently stores the
-values supplied via `--from`; values answered at an interactive prompt are not
-recorded yet.
+environment, config) override the recorded ones.
+
+The lock records every value you supplied for that generation: both `--from`
+pairs and anything you typed at an interactive `{{$NAME:read}}` prompt, plus the
+resolved project name. Values that come from the environment, the config file, or
+a `--json` file are not written to the lock — they are reproduced from those
+sources on the next run.
 
 Generation also writes a `.spark.base.json` snapshot of exactly what the
 template produced — the common ancestor used by `spark --update`.
@@ -127,7 +131,9 @@ spark svc --update --from "PROJECTNAME=api"
 
 Preview first with `spark --diff`. Every update records an undo manifest, so
 `spark undo` reverses it, and refreshes the baseline to the template's new output
-so the next update merges from there.
+so the next update merges from there. If the updated template introduces a new
+prompt (a new `{{$X:read}}`), you are asked for it once and the answer is written
+to the lock, so later runs reuse it instead of asking again.
 
 Library callers get the structured form from `Template::diff`, which returns a
 `Vec<FileDiff>` (each with `before`/`after` content and a `status`); `FileDiff::unified`
