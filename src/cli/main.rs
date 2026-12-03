@@ -5,7 +5,7 @@ use spark::{
     Baseline, Context, Error, Hooks, Keywords, Lockfile, MissingPolicy, Options, OutputTarget,
     Template, UndoEntry, UndoLog, UpdateStatus,
 };
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -371,7 +371,7 @@ fn run_template(
     // after rendering was supplied during this run — chiefly values entered at
     // an interactive `:read` prompt — which lets the lock record those answers
     // (see `collect_answers`).
-    let before_render: HashSet<String> = keywords.keys().cloned().collect();
+    let before_render: HashMap<String, String> = keywords.clone();
 
     let mut context = Context::from(keywords)
         .force(args.force)
@@ -507,17 +507,24 @@ fn run_template(
 ///   are already in `before`, so they never appear here.
 /// * `--from` pairs — always recorded, and they win over anything above.
 ///
-/// A non-empty `{{$PROJECTNAME}}` is always pinned (it determines every relative
-/// path, so a later diff must resolve it the same way regardless of its source).
+/// `{{$PROJECTNAME}}` is recorded only when it was answered at a prompt this run
+/// (it is filled in place, so the "new key" rule above misses it); a value coming
+/// from the environment is reproduced from there, like any other env value.
 fn collect_answers(
     pairs: &[String],
-    before: &HashSet<String>,
+    before: &HashMap<String, String>,
     resolved: &HashMap<String, String>,
 ) -> BTreeMap<String, String> {
     let mut answers: BTreeMap<String, String> = BTreeMap::new();
 
+    // A key that only exists after rendering was supplied this run. The filters
+    // drop tokens that are not user answers: the `{{$NAME:read}}` dual-form
+    // duplicate (`:`), JSON-path lookups (`.`), and template metadata
+    // (`INFO_*`/`OPTIONS_*`). A `:read` deliberately named to collide with one of
+    // these would be dropped too, but such a name is unusable as a plain
+    // placeholder anyway.
     for (key, value) in resolved {
-        if before.contains(key) {
+        if before.contains_key(key) {
             continue;
         }
         let name = Keywords::strip(key);
@@ -530,10 +537,18 @@ fn collect_answers(
         answers.insert(name, value.clone());
     }
 
-    if let Some(project) = resolved.get("{{$PROJECTNAME}}") {
-        if !project.is_empty() {
-            answers.insert("PROJECTNAME".to_string(), project.clone());
-        }
+    // Recorded only when prompted this run: empty (or absent) before, non-empty
+    // after. An environment-provided name is non-empty before, so it is skipped.
+    let project = resolved
+        .get("{{$PROJECTNAME}}")
+        .map(String::as_str)
+        .unwrap_or("");
+    let was_preset = before
+        .get("{{$PROJECTNAME}}")
+        .map(String::as_str)
+        .unwrap_or("");
+    if !project.is_empty() && was_preset.is_empty() {
+        answers.insert("PROJECTNAME".to_string(), project.to_string());
     }
 
     // `--from` values already parsed cleanly during setup, so parse errors are
@@ -588,7 +603,7 @@ fn prepare_reuse(
     mut keywords: HashMap<String, String>,
     lock: &Option<Lockfile>,
     action: &str,
-) -> spark::Result<(Template, Context, HashSet<String>)> {
+) -> spark::Result<(Template, Context, HashMap<String, String>)> {
     let template = args
         .template
         .clone()
@@ -630,9 +645,9 @@ fn prepare_reuse(
     }
     parsed_template.set_options(options);
 
-    // Keys known before rendering, so a caller can single out the values entered
-    // at a prompt during this run (the keys that appear only after rendering).
-    let before: HashSet<String> = keywords.keys().cloned().collect();
+    // Keywords known before rendering, so a caller can single out the values
+    // entered at a prompt during this run (keys that appear only after rendering).
+    let before: HashMap<String, String> = keywords.clone();
 
     let mut context = Context::from(keywords).allow_outside(args.allow_outside);
     if args.strict {
@@ -757,23 +772,30 @@ fn run_update(args: &Cli, config: &Config, keywords: HashMap<String, String>) ->
         );
     }
 
-    // Record any value answered at a prompt during this update — a new `:read`
-    // the updated template introduced — back into the lock, alongside the answers
-    // it already held, so the next run does not ask for it again.
+    // Fold any value answered at a prompt during this update — a new `:read` the
+    // updated template introduced — into the answers the lock already held, and
+    // rewrite the lock only when they actually changed (or there was no lock yet),
+    // so an up-to-date run neither churns the file nor bumps its recorded version.
     let mut answers = lock.as_ref().map(|l| l.answers.clone()).unwrap_or_default();
     answers.extend(collect_answers(&args.keywords, &before, &resolved));
-    let template_name = args
-        .template
-        .clone()
-        .or_else(|| lock.as_ref().map(|l| l.template.clone()))
-        .unwrap_or_default();
-    if let Err(e) = Lockfile::new(template_name, answers).save(Path::new(".")) {
-        eprintln!(
-            "{}: could not refresh {}: {}",
-            "warning".yellow(),
-            spark::LOCKFILE_NAME,
-            e
-        );
+    let answers_changed = match lock.as_ref() {
+        Some(l) => l.answers != answers,
+        None => true,
+    };
+    if answers_changed {
+        let template_name = args
+            .template
+            .clone()
+            .or_else(|| lock.as_ref().map(|l| l.template.clone()))
+            .unwrap_or_default();
+        if let Err(e) = Lockfile::new(template_name, answers).save(Path::new(".")) {
+            eprintln!(
+                "{}: could not refresh {}: {}",
+                "warning".yellow(),
+                spark::LOCKFILE_NAME,
+                e
+            );
+        }
     }
 
     if created + merged + updated + conflicted == 0 {
@@ -1007,10 +1029,6 @@ mod tests {
         assert!(k.is_empty());
     }
 
-    fn set(items: &[&str]) -> HashSet<String> {
-        items.iter().map(|s| s.to_string()).collect()
-    }
-
     fn map(items: &[(&str, &str)]) -> HashMap<String, String> {
         items
             .iter()
@@ -1023,7 +1041,7 @@ mod tests {
         // `{{$LICENSE}}` was typed at a `:read` prompt (new key after render, in
         // both its dual forms); `{{$AUTHOR}}` came from the environment (already
         // known before render). Only the prompt answer is recorded.
-        let before = set(&["{{$AUTHOR}}", "{{$HOME}}"]);
+        let before = map(&[("{{$AUTHOR}}", "alice"), ("{{$HOME}}", "/home/alice")]);
         let resolved = map(&[
             ("{{$AUTHOR}}", "alice"),
             ("{{$HOME}}", "/home/alice"),
@@ -1038,7 +1056,8 @@ mod tests {
 
     #[test]
     fn collect_answers_pins_project_name_and_excludes_json_and_metadata() {
-        let before = set(&["{{$PROJECTNAME}}"]); // seeded empty by Keywords::init
+        // PROJECTNAME seeded empty by `Keywords::init`, then prompted to "billing".
+        let before = map(&[("{{$PROJECTNAME}}", "")]);
         let resolved = map(&[
             ("{{$PROJECTNAME}}", "billing"),
             ("{{$.user.name}}", "from-json"),
@@ -1056,8 +1075,18 @@ mod tests {
     }
 
     #[test]
+    fn collect_answers_skips_project_name_from_environment() {
+        // Non-empty before rendering (e.g. exported in the environment): it is
+        // reproduced from that source, not written into the lock.
+        let before = map(&[("{{$PROJECTNAME}}", "from-env")]);
+        let resolved = map(&[("{{$PROJECTNAME}}", "from-env")]);
+        let answers = collect_answers(&[], &before, &resolved);
+        assert!(!answers.contains_key("PROJECTNAME"));
+    }
+
+    #[test]
     fn collect_answers_from_pairs_win_over_recovered() {
-        let before = set(&[]);
+        let before = map(&[]);
         let resolved = map(&[("{{$NAME}}", "prompted")]);
         let answers = collect_answers(&["NAME=explicit".to_string()], &before, &resolved);
         assert_eq!(answers.get("NAME").map(String::as_str), Some("explicit"));

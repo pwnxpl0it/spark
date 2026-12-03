@@ -100,11 +100,11 @@ answers — run it from where you generated the project and you see its drift
 without retyping anything. Explicitly passed values (`--from`, `--json`,
 environment, config) override the recorded ones.
 
-The lock records every value you supplied for that generation: both `--from`
-pairs and anything you typed at an interactive `{{$NAME:read}}` prompt, plus the
-resolved project name. Values that come from the environment, the config file, or
-a `--json` file are not written to the lock — they are reproduced from those
-sources on the next run.
+The lock records every value you supplied for that generation: `--from` pairs,
+anything you typed at an interactive `{{$NAME:read}}` prompt, and the project name
+when you entered it at the prompt. Values that come from the environment, the
+config file, or a `--json` file are not written to the lock — they are reproduced
+from those sources on the next run.
 
 Generation also writes a `.spark.base.json` snapshot of exactly what the
 template produced — the common ancestor used by `spark --update`.
