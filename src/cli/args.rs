@@ -58,6 +58,18 @@ pub struct Cli {
     #[arg(short = 'n', long, requires = "template")]
     pub dry_run: bool,
 
+    /// Show how the template's output differs from the files already on disk,
+    /// without writing anything. A drift check. With no template, reads the
+    /// project's `.spark.lock` for the template and recorded values.
+    #[arg(long, conflicts_with = "dry_run")]
+    pub diff: bool,
+
+    /// Apply template changes to an existing project: a 3-way merge that keeps
+    /// your local edits, writing conflict markers on a clash. With no template,
+    /// reads `.spark.lock`. Preview first with --diff.
+    #[arg(long, conflicts_with_all = ["dry_run", "diff"])]
+    pub update: bool,
+
     /// Run the template's pre/post hooks (shell commands). Off by default:
     /// without this flag any hooks a template defines are skipped.
     #[arg(long, requires = "template")]
@@ -255,6 +267,27 @@ mod tests {
     fn from_flag_is_repeatable() {
         let cli = Cli::try_parse_from(["spark", "demo", "--from", "a=1", "--from", "b=2"]).unwrap();
         assert_eq!(cli.keywords, vec!["a=1".to_string(), "b=2".to_string()]);
+    }
+
+    #[test]
+    fn parses_diff_flag_and_conflicts_with_dry_run() {
+        let cli = Cli::try_parse_from(["spark", "demo", "--diff"]).unwrap();
+        assert!(cli.diff);
+        assert!(!cli.dry_run);
+        // Works without a template too: it reads `.spark.lock`.
+        let cli = Cli::try_parse_from(["spark", "--diff"]).unwrap();
+        assert!(cli.diff);
+        assert!(cli.template.is_none());
+        assert!(Cli::try_parse_from(["spark", "demo", "--diff", "--dry-run"]).is_err());
+    }
+
+    #[test]
+    fn parses_update_flag_and_conflicts() {
+        let cli = Cli::try_parse_from(["spark", "--update"]).unwrap();
+        assert!(cli.update);
+        assert!(cli.template.is_none());
+        assert!(Cli::try_parse_from(["spark", "demo", "--update", "--diff"]).is_err());
+        assert!(Cli::try_parse_from(["spark", "demo", "--update", "--dry-run"]).is_err());
     }
 
     #[test]

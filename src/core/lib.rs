@@ -77,6 +77,7 @@ pub mod error;
 pub mod funcs;
 pub mod hooks;
 pub mod keywords;
+pub mod lockfile;
 pub mod output_target;
 pub mod patch;
 pub mod templates;
@@ -86,10 +87,11 @@ mod utils;
 pub use context::{Context, MissingPolicy};
 pub use error::{Error, Result};
 pub use hooks::Hooks;
+pub use lockfile::{Baseline, Lockfile, BASELINE_NAME, LOCKFILE_NAME};
 pub use output_target::OutputTarget;
 pub use patch::{FileMode, Position};
 use serde::{Deserialize, Serialize};
-pub use templates::{Options, RenderedFile};
+pub use templates::{DiffStatus, FileDiff, FileUpdate, Options, RenderedFile, UpdateStatus};
 pub use undo::{UndoEntry, UndoLog, UndoReport};
 
 /// Utility container for keyword operations and default variable initializations.

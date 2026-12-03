@@ -28,6 +28,8 @@ These apply when generating from a template.
 |---|---|
 | `-o, --output-dir <DIR>` | Generate into `DIR` (created if needed). |
 | `-n, --dry-run` | Show what would be produced; write nothing. |
+| `--diff` | Show how the template's output differs from files already on disk; write nothing. |
+| `--update` | Apply template changes to an existing project with a 3-way merge that keeps local edits. |
 | `-f, --force` | Overwrite existing files without asking. |
 | `--from <K=V,...>` | Supply placeholder values. Repeatable. |
 | `--json <FILE>` | Load JSON data for `{{$.…}}` lookups. |
@@ -63,6 +65,79 @@ spark template --dry-run      # or -n
 
 Each file is printed as a `==> path` header followed by its rendered content.
 A dry run also lists any hook commands without executing them.
+
+## Diffing against an existing project
+
+When a template changes, projects generated from it drift out of date. `--diff`
+re-renders the template with the given values and shows, as a unified diff, how
+each file would change against what is already on disk — without writing
+anything:
+
+```sh
+spark service --from "PROJECTNAME=billing" --diff
+spark --diff                                   # from a generated project: reads .spark.lock
+```
+
+Each file is reported as **new**, **modified**, or up to date; non-filesystem
+targets (`stdout://`, `clipboard://`, …) are skipped. Write modes are honored, so
+the diff reflects the actual result of applying the template now.
+
+### The lock file
+
+Every generation writes a `.spark.lock` in the directory it ran from, recording
+the template name and the values you supplied:
+
+```toml
+template = "service"
+spark_version = "3.0.0"
+
+[answers]
+PROJECTNAME = "billing"
+```
+
+So `spark --diff` with no template re-renders using the recorded template and
+answers — run it from where you generated the project and you see its drift
+without retyping anything. Explicitly passed values (`--from`, `--json`,
+environment, config) override the recorded ones.
+
+The lock records every value you supplied for that generation: `--from` pairs,
+anything you typed at an interactive `{{$NAME:read}}` prompt, and the project name
+when you entered it at the prompt. Values that come from the environment, the
+config file, or a `--json` file are not written to the lock — they are reproduced
+from those sources on the next run.
+
+Generation also writes a `.spark.base.json` snapshot of exactly what the
+template produced — the common ancestor used by `spark --update`.
+
+## Updating a project
+
+When a template improves, `spark --update` applies the change to an already
+generated project **without discarding your local edits**. For each file it runs
+a 3-way merge of three versions — the baseline (`.spark.base.json`), the file on
+disk, and what the template produces now:
+
+```sh
+spark --update          # from a generated project: reads .spark.lock + .spark.base.json
+spark svc --update --from "PROJECTNAME=api"
+```
+
+- A file only the template changed is updated; a file only you changed keeps your
+  edit; a file both changed merges when the edits don't overlap.
+- When they do overlap, the file is written with **conflict markers**
+  (`<<<<<<< ours` … `>>>>>>> theirs`, your version first) and reported so you can
+  resolve it.
+- Missing files are created; non-overwrite write modes (`append`, `patch`, …) are
+  re-applied against the current file.
+
+Preview first with `spark --diff`. Every update records an undo manifest, so
+`spark undo` reverses it, and refreshes the baseline to the template's new output
+so the next update merges from there. If the updated template introduces a new
+prompt (a new `{{$X:read}}`), you are asked for it once and the answer is written
+to the lock, so later runs reuse it instead of asking again.
+
+Library callers get the structured form from `Template::diff`, which returns a
+`Vec<FileDiff>` (each with `before`/`after` content and a `status`); `FileDiff::unified`
+renders one entry as a unified diff.
 
 ## Existing files
 

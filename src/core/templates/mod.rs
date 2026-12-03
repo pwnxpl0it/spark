@@ -6,7 +6,7 @@ use indexmap::IndexMap;
 use promptly::prompt;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
 };
@@ -54,6 +54,183 @@ impl RenderedFile {
             path: path.into(),
             content: content.into(),
         }
+    }
+}
+
+/// Whether a file would change if the template were applied now. Produced by
+/// [`Template::diff`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiffStatus {
+    /// The file does not exist yet; the template would create it.
+    New,
+    /// The file exists but differs from what the template would produce.
+    Modified,
+    /// The file already matches what the template would produce.
+    Unchanged,
+    /// A non-filesystem target (`stdout://`, `clipboard://`, …): nothing on disk
+    /// to compare against.
+    Skipped,
+}
+
+/// One file's drift, as reported by [`Template::diff`].
+#[derive(Debug, Clone)]
+pub struct FileDiff {
+    /// The entry's target, as written in the template after rendering.
+    pub path: String,
+    /// Whether the file is new, modified, unchanged, or skipped.
+    pub status: DiffStatus,
+    /// Current on-disk content (empty for `New` and `Skipped`).
+    pub before: String,
+    /// Content the template would produce (empty for `Skipped`).
+    pub after: String,
+}
+
+impl FileDiff {
+    /// The change as a unified diff, or `None` when there is nothing to show
+    /// (`Unchanged` or `Skipped`).
+    pub fn unified(&self) -> Option<String> {
+        match self.status {
+            DiffStatus::Unchanged | DiffStatus::Skipped => None,
+            DiffStatus::New | DiffStatus::Modified => {
+                Some(diffy::create_patch(&self.before, &self.after).to_string())
+            }
+        }
+    }
+}
+
+/// Outcome of applying a template to one existing file. Produced by
+/// [`Template::update`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpdateStatus {
+    /// The file did not exist and would be created.
+    Created,
+    /// An overwrite-mode file whose template change merged cleanly over local edits.
+    Merged,
+    /// Written through its write mode (overwrite with no local edits, or a
+    /// non-overwrite mode re-applied).
+    Updated,
+    /// The 3-way merge could not reconcile template and local changes; the
+    /// content carries conflict markers.
+    Conflict,
+    /// The file already matches what the template would produce.
+    Unchanged,
+    /// A non-filesystem target (`stdout://`, `clipboard://`, …): nothing to update.
+    Skipped,
+}
+
+/// One file's planned update, as computed by [`Template::update`]. Nothing is
+/// written: `content` is what the caller should write for a non-terminal status.
+#[derive(Debug, Clone)]
+pub struct FileUpdate {
+    /// The entry's target, as written in the template after rendering.
+    pub path: String,
+    /// The outcome.
+    pub status: UpdateStatus,
+    /// The content to write (empty for `Unchanged`/`Skipped`). For `Conflict`
+    /// this includes merge conflict markers.
+    pub content: String,
+}
+
+impl Template {
+    /// Plans how applying this template now would change an existing project,
+    /// **without writing anything**. For each file it performs a 3-way merge —
+    /// `baseline` (what the template produced at generation) vs the file on disk
+    /// vs what the template produces now — so the template's own changes are
+    /// applied while local edits are preserved (conflict markers on a clash).
+    /// Non-overwrite write modes are re-applied against the current file, and
+    /// missing files are created. The caller writes each [`FileUpdate`] and can
+    /// then refresh the baseline from a fresh [`Self::render`].
+    pub fn update(
+        &self,
+        context: &Context,
+        baseline: &BTreeMap<String, String>,
+    ) -> crate::Result<Vec<FileUpdate>> {
+        self.update_with_keywords(context, baseline)
+            .map(|(updates, _rendered, _keywords)| updates)
+    }
+
+    /// Like [`Template::update`], but also returns the template's freshly rendered
+    /// files (the new baseline) and the fully-resolved keyword map — including any
+    /// value entered at an interactive `:read` prompt the updated template now
+    /// requires — both from the **same** render. This lets the caller refresh the
+    /// baseline and record the new answers in the lock without rendering a second
+    /// time, which would prompt the user again.
+    #[allow(clippy::type_complexity)]
+    pub fn update_with_keywords(
+        &self,
+        context: &Context,
+        baseline: &BTreeMap<String, String>,
+    ) -> crate::Result<(Vec<FileUpdate>, Vec<RenderedFile>, HashMap<String, String>)> {
+        let (rendered, keywords, _options) = self.render_inner(context)?;
+        let sources = self.files.as_deref().unwrap_or_default();
+
+        let mut updates = Vec::with_capacity(rendered.len());
+        for (file, src) in rendered.iter().zip(sources.iter()) {
+            let target = OutputTarget::from_path(&file.path);
+            let Some(path) = target.expanded_path() else {
+                updates.push(FileUpdate {
+                    path: file.path.clone(),
+                    status: UpdateStatus::Skipped,
+                    content: String::new(),
+                });
+                continue;
+            };
+            let mode = src.mode();
+            let theirs = match fs::read_to_string(&path) {
+                Ok(contents) => Some(contents),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                Err(e) => return Err(crate::Error::Io(e)),
+            };
+
+            // What the template produces now for this file: the full rendered
+            // content for overwrite, or the mode re-applied to disk otherwise.
+            let ours = if !mode.reads_existing() {
+                file.content.clone()
+            } else {
+                let anchor = src
+                    .anchor
+                    .as_deref()
+                    .map(|a| Keywords::unescape(&Keywords::replace_keywords(&keywords, a)));
+                let marker = src
+                    .marker
+                    .as_deref()
+                    .map(|m| Keywords::unescape(&Keywords::replace_keywords(&keywords, m)));
+                mode.apply(
+                    theirs.as_deref(),
+                    &file.content,
+                    anchor.as_deref(),
+                    src.position(),
+                    marker.as_deref(),
+                )
+                .map_err(|message| crate::Error::PatchApply {
+                    path: file.path.clone(),
+                    message,
+                })?
+            };
+
+            let (status, content) = match theirs {
+                // Not on disk: the template would create it.
+                None => (UpdateStatus::Created, ours),
+                Some(theirs) if ours == theirs => (UpdateStatus::Unchanged, theirs),
+                // Non-overwrite modes already merge into the existing file by
+                // design, so the re-applied result is the update.
+                Some(_) if mode.reads_existing() => (UpdateStatus::Updated, ours),
+                // Overwrite: 3-way merge so local edits survive the template change.
+                Some(theirs) => {
+                    let base = baseline.get(&file.path).cloned().unwrap_or_default();
+                    match diffy::merge(&base, &theirs, &ours) {
+                        Ok(m) => (UpdateStatus::Merged, m),
+                        Err(m) => (UpdateStatus::Conflict, m),
+                    }
+                }
+            };
+            updates.push(FileUpdate {
+                path: file.path.clone(),
+                status,
+                content,
+            });
+        }
+        Ok((updates, rendered, keywords))
     }
 }
 
@@ -474,6 +651,93 @@ impl Template {
         Ok(rendered)
     }
 
+    /// Plans every write without touching disk: for each rendered entry resolves
+    /// its target and computes the exact bytes that would be written, applying
+    /// the entry's write mode against the current on-disk content (or an earlier
+    /// planned merge for the same path). File targets are keyed by expanded path
+    /// so repeated merges on one file accumulate; non-file sinks keep their
+    /// order. Shared by [`Self::extract_inner`] (which then writes the plan) and
+    /// [`Self::diff`] (which compares it to disk).
+    #[allow(clippy::type_complexity)]
+    fn plan_writes(
+        &self,
+        rendered: &[RenderedFile],
+        sources: &[File],
+        keywords: &HashMap<String, String>,
+    ) -> crate::Result<(
+        IndexMap<String, (OutputTarget, String, String)>,
+        Vec<(OutputTarget, String, String)>,
+    )> {
+        // File targets are keyed by expanded path so several entries patching the
+        // same file build on each other in memory; stdout/stderr/clipboard sinks
+        // are planned in order.
+        let mut file_plan: IndexMap<String, (OutputTarget, String, String)> = IndexMap::new();
+        let mut sink_plan: Vec<(OutputTarget, String, String)> = Vec::new();
+
+        for (file, src) in rendered.iter().zip(sources.iter()) {
+            let target = OutputTarget::from_path(&file.path);
+            let mode = src.mode();
+
+            match target.expanded_path() {
+                Some(path) => {
+                    let key = path.to_string_lossy().into_owned();
+                    let content = if !mode.reads_existing() {
+                        file.content.clone()
+                    } else {
+                        // Base content: a merge already planned for this path (so
+                        // repeated patches on one file accumulate), else what is on
+                        // disk. A missing file is valid "no content"; any other read
+                        // error surfaces rather than silently discarding the file.
+                        let existing = if let Some((_, planned, _)) = file_plan.get(&key) {
+                            Some(planned.clone())
+                        } else {
+                            match fs::read_to_string(&path) {
+                                Ok(contents) => Some(contents),
+                                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                                Err(e) => {
+                                    return Err(crate::Error::PatchApply {
+                                        path: file.path.clone(),
+                                        message: format!(
+                                            "cannot read existing file to patch it: {e}"
+                                        ),
+                                    });
+                                }
+                            }
+                        };
+                        // Anchor/marker may carry placeholders; resolve with the
+                        // final keyword map.
+                        let anchor = src
+                            .anchor
+                            .as_deref()
+                            .map(|a| Keywords::unescape(&Keywords::replace_keywords(keywords, a)));
+                        let marker = src
+                            .marker
+                            .as_deref()
+                            .map(|m| Keywords::unescape(&Keywords::replace_keywords(keywords, m)));
+                        mode.apply(
+                            existing.as_deref(),
+                            &file.content,
+                            anchor.as_deref(),
+                            src.position(),
+                            marker.as_deref(),
+                        )
+                        .map_err(|message| crate::Error::PatchApply {
+                            path: file.path.clone(),
+                            message,
+                        })?
+                    };
+                    file_plan.insert(key, (target, content, file.path.clone()));
+                }
+                None => {
+                    // Non-file targets (stdout://, clipboard://, …) have nothing to
+                    // merge into; write the rendered fragment as-is.
+                    sink_plan.push((target, file.content.clone(), file.path.clone()));
+                }
+            }
+        }
+        Ok((file_plan, sink_plan))
+    }
+
     /// Renders, writes every file to its sink, and runs the git hook.
     /// Returns rendered files, the fully-resolved keyword map, and an
     /// [`UndoLog`] recording every filesystem write so it can be reversed.
@@ -524,73 +788,8 @@ impl Template {
         // Phase 1 — plan every write without touching disk, so a failure in any
         // patch merge aborts before a single file is written (the same
         // "validate everything first" guarantee overwrite mode already had).
-        // File targets are keyed by expanded path so that several entries
-        // patching the same file build on each other in memory and are written
-        // once; stdout/stderr/clipboard writes are planned in order.
-        let mut file_plan: IndexMap<String, (OutputTarget, String, String)> = IndexMap::new();
-        let mut sink_plan: Vec<(OutputTarget, String, String)> = Vec::new();
-
-        for (file, src) in rendered.iter().zip(sources.iter()) {
-            let target = OutputTarget::from_path(&file.path);
-            let mode = src.mode();
-
-            match target.expanded_path() {
-                Some(path) => {
-                    let key = path.to_string_lossy().into_owned();
-                    let content = if !mode.reads_existing() {
-                        file.content.clone()
-                    } else {
-                        // Base content: a merge already planned for this path (so
-                        // repeated patches on one file accumulate), else what is on
-                        // disk. A missing file is valid "no content"; any other read
-                        // error surfaces rather than silently discarding the file.
-                        let existing = if let Some((_, planned, _)) = file_plan.get(&key) {
-                            Some(planned.clone())
-                        } else {
-                            match fs::read_to_string(&path) {
-                                Ok(contents) => Some(contents),
-                                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-                                Err(e) => {
-                                    return Err(crate::Error::PatchApply {
-                                        path: file.path.clone(),
-                                        message: format!(
-                                            "cannot read existing file to patch it: {e}"
-                                        ),
-                                    });
-                                }
-                            }
-                        };
-                        // Anchor/marker may carry placeholders; resolve with the
-                        // final keyword map.
-                        let anchor = src
-                            .anchor
-                            .as_deref()
-                            .map(|a| Keywords::unescape(&Keywords::replace_keywords(&keywords, a)));
-                        let marker = src
-                            .marker
-                            .as_deref()
-                            .map(|m| Keywords::unescape(&Keywords::replace_keywords(&keywords, m)));
-                        mode.apply(
-                            existing.as_deref(),
-                            &file.content,
-                            anchor.as_deref(),
-                            src.position(),
-                            marker.as_deref(),
-                        )
-                        .map_err(|message| crate::Error::PatchApply {
-                            path: file.path.clone(),
-                            message,
-                        })?
-                    };
-                    file_plan.insert(key, (target, content, file.path.clone()));
-                }
-                None => {
-                    // Non-file targets (stdout://, clipboard://, …) have nothing to
-                    // merge into; write the rendered fragment as-is.
-                    sink_plan.push((target, file.content.clone(), file.path.clone()));
-                }
-            }
-        }
+        // Shared with `diff`, which compares the same plan against disk.
+        let (file_plan, sink_plan) = self.plan_writes(&rendered, sources, &keywords)?;
 
         // Phase 2 — commit the planned writes now that every merge succeeded,
         // snapshotting each file target's prior content first so the extraction
@@ -674,6 +873,50 @@ impl Template {
         Ok(rendered)
     }
 
+    /// Renders the template and compares the result against what is on disk
+    /// **without writing anything**. Each returned [`FileDiff`] reports whether
+    /// the file would be created, modified, or already matches; non-filesystem
+    /// targets (`stdout://`, `clipboard://`, …) are reported as skipped. Values
+    /// are supplied through `context` exactly as for generation, so a project can
+    /// be checked for drift after its template changes.
+    pub fn diff(&self, context: &Context) -> crate::Result<Vec<FileDiff>> {
+        let (rendered, keywords, _options) = self.render_inner(context)?;
+        let sources = self.files.as_deref().unwrap_or_default();
+        let (file_plan, sink_plan) = self.plan_writes(&rendered, sources, &keywords)?;
+
+        let mut diffs = Vec::with_capacity(file_plan.len() + sink_plan.len());
+        for (target, planned, display) in file_plan.values() {
+            // `plan_writes` only inserts file targets with an expanded path.
+            let Some(path) = target.expanded_path() else {
+                continue;
+            };
+            let (status, before) = match fs::read_to_string(&path) {
+                Ok(current) if &current == planned => (DiffStatus::Unchanged, current),
+                Ok(current) => (DiffStatus::Modified, current),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    (DiffStatus::New, String::new())
+                }
+                Err(e) => return Err(crate::Error::Io(e)),
+            };
+            diffs.push(FileDiff {
+                path: display.clone(),
+                status,
+                before,
+                after: planned.clone(),
+            });
+        }
+        // Non-file sinks have nothing on disk to compare against.
+        for (_target, _content, display) in &sink_plan {
+            diffs.push(FileDiff {
+                path: display.clone(),
+                status: DiffStatus::Skipped,
+                before: String::new(),
+                after: String::new(),
+            });
+        }
+        Ok(diffs)
+    }
+
     /// Like [`Template::extract_with_context`], but also returns an [`UndoLog`]
     /// capturing every filesystem write (each file's path and its prior
     /// content) so the extraction can later be reversed with
@@ -687,6 +930,24 @@ impl Template {
     ) -> crate::Result<(Vec<RenderedFile>, UndoLog, Option<String>)> {
         let (rendered, _keywords, undo, project_root) = self.extract_inner(context)?;
         Ok((rendered, undo, project_root))
+    }
+
+    /// Like [`Template::extract_with_undo`], but also returns the fully-resolved
+    /// keyword map — including values entered at interactive `:read` prompts and
+    /// the resolved `{{$PROJECTNAME}}`. This lets a caller record exactly what
+    /// was answered (for example into a lock file) from the **same** render,
+    /// rather than rendering a second time, which would prompt the user again.
+    #[allow(clippy::type_complexity)]
+    pub fn extract_with_undo_and_keywords(
+        &self,
+        context: &Context,
+    ) -> crate::Result<(
+        Vec<RenderedFile>,
+        HashMap<String, String>,
+        UndoLog,
+        Option<String>,
+    )> {
+        self.extract_inner(context)
     }
 
     /// Legacy extraction method for backwards compatibility with tests and
@@ -2289,5 +2550,170 @@ Status: {{{{$.status[0]}}}}
             "git repository should be initialised inside the resolved project root"
         );
         assert!(!dir.join("{{$PROJECTNAME}}").exists());
+    }
+
+    #[test]
+    fn diff_reports_new_modified_and_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.txt");
+        let template = Template {
+            info: None,
+            options: None,
+            hooks: None,
+            files: Some(vec![File::new(
+                path.to_string_lossy().into_owned(),
+                "hello\n".into(),
+            )]),
+        };
+        let ctx = Context::new().non_interactive();
+
+        // Absent on disk -> New.
+        let diffs = template.diff(&ctx).unwrap();
+        assert_eq!(diffs.len(), 1);
+        assert_eq!(diffs[0].status, DiffStatus::New);
+        assert_eq!(diffs[0].after, "hello\n");
+        assert!(diffs[0].unified().unwrap().contains("hello"));
+
+        // Identical on disk -> Unchanged.
+        std::fs::write(&path, "hello\n").unwrap();
+        let diffs = template.diff(&ctx).unwrap();
+        assert_eq!(diffs[0].status, DiffStatus::Unchanged);
+        assert!(diffs[0].unified().is_none());
+
+        // Different on disk -> Modified, with before/after captured.
+        std::fs::write(&path, "world\n").unwrap();
+        let diffs = template.diff(&ctx).unwrap();
+        assert_eq!(diffs[0].status, DiffStatus::Modified);
+        assert_eq!(diffs[0].before, "world\n");
+        assert_eq!(diffs[0].after, "hello\n");
+    }
+
+    #[test]
+    fn diff_skips_non_file_targets() {
+        let template = Template {
+            info: None,
+            options: None,
+            hooks: None,
+            files: Some(vec![File::new("stdout://".into(), "hi".into())]),
+        };
+        let diffs = template.diff(&Context::new().non_interactive()).unwrap();
+        assert_eq!(diffs.len(), 1);
+        assert_eq!(diffs[0].status, DiffStatus::Skipped);
+        assert!(diffs[0].unified().is_none());
+    }
+
+    #[test]
+    fn update_merges_template_change_over_local_edit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("f.txt");
+        let p = path.to_string_lossy().into_owned();
+
+        let mut baseline = BTreeMap::new();
+        baseline.insert(p.clone(), "one\ntwo\nthree\n".to_string());
+        // user edited line one; template now changes line three
+        std::fs::write(&path, "ONE\ntwo\nthree\n").unwrap();
+        let template = Template {
+            info: None,
+            options: None,
+            hooks: None,
+            files: Some(vec![File::new(p.clone(), "one\ntwo\nTHREE\n".into())]),
+        };
+
+        let updates = template
+            .update(&Context::new().non_interactive(), &baseline)
+            .unwrap();
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].status, UpdateStatus::Merged);
+        assert!(updates[0].content.contains("ONE"));
+        assert!(updates[0].content.contains("THREE"));
+        assert!(!updates[0].content.contains("<<<<<<<"));
+    }
+
+    #[test]
+    fn update_conflicts_when_both_touch_the_same_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("f.txt");
+        let p = path.to_string_lossy().into_owned();
+
+        let mut baseline = BTreeMap::new();
+        baseline.insert(p.clone(), "hello\n".to_string());
+        std::fs::write(&path, "hello local\n").unwrap();
+        let template = Template {
+            info: None,
+            options: None,
+            hooks: None,
+            files: Some(vec![File::new(p.clone(), "hello template\n".into())]),
+        };
+
+        let updates = template
+            .update(&Context::new().non_interactive(), &baseline)
+            .unwrap();
+        assert_eq!(updates[0].status, UpdateStatus::Conflict);
+        assert!(updates[0].content.contains("<<<<<<<"));
+    }
+
+    #[test]
+    fn update_with_keywords_returns_render_and_resolved_values() {
+        // A value the updated template needs is supplied through the context
+        // (standing in for a `:read` answer); `update_with_keywords` must surface
+        // it in the resolved map and hand back the freshly rendered baseline, so
+        // the CLI can persist the answer and refresh the baseline without a second
+        // render.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("LICENSE.txt");
+        let p = path.to_string_lossy().into_owned();
+        let template = Template {
+            info: None,
+            options: None,
+            hooks: None,
+            files: Some(vec![File::new(
+                p.clone(),
+                "SPDX: {{$LICENSE:read}}\n".into(),
+            )]),
+        };
+        let ctx = Context::new().with_var("LICENSE", "MIT").non_interactive();
+
+        let (updates, rendered, resolved) = template
+            .update_with_keywords(&ctx, &BTreeMap::new())
+            .unwrap();
+
+        assert_eq!(updates[0].status, UpdateStatus::Created);
+        assert_eq!(updates[0].content, "SPDX: MIT\n");
+        assert_eq!(rendered[0].content, "SPDX: MIT\n");
+        assert_eq!(
+            resolved.get("{{$LICENSE}}").map(String::as_str),
+            Some("MIT")
+        );
+        // Plain `update` stays a thin wrapper returning only the updates.
+        assert_eq!(
+            template.update(&ctx, &BTreeMap::new()).unwrap()[0].status,
+            UpdateStatus::Created
+        );
+    }
+
+    #[test]
+    fn update_creates_missing_then_reports_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("new.txt");
+        let p = path.to_string_lossy().into_owned();
+        let template = Template {
+            info: None,
+            options: None,
+            hooks: None,
+            files: Some(vec![File::new(p.clone(), "content\n".into())]),
+        };
+
+        let updates = template
+            .update(&Context::new().non_interactive(), &BTreeMap::new())
+            .unwrap();
+        assert_eq!(updates[0].status, UpdateStatus::Created);
+
+        std::fs::write(&path, "content\n").unwrap();
+        let mut baseline = BTreeMap::new();
+        baseline.insert(p.clone(), "content\n".to_string());
+        let updates = template
+            .update(&Context::new().non_interactive(), &baseline)
+            .unwrap();
+        assert_eq!(updates[0].status, UpdateStatus::Unchanged);
     }
 }
